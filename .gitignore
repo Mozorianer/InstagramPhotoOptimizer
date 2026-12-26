@@ -51,3 +51,7 @@ mapping/
 # Snapshots
 *.snap
 /snapshots/
+# iOS
+ios/build/
+xcuserdata/
+*.ipa

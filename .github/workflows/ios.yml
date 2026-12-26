@@ -1,14 +1,83 @@
 name: iOS
+
 on:
   push:
     paths: ["ios/**", ".github/workflows/ios.yml"]
   workflow_dispatch:
+
 permissions:
   contents: read
+
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    working-directory: ios
+
 jobs:
-  build:
-    runs-on: macos-15
+  ipa:
+    runs-on: macos-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build unsigned IPA
+        run: ./build-ipa.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PhotoOptimizer-unsigned-ipa
+          path: ios/build/PhotoOptimizer-unsigned.ipa
+          if-no-files-found: error
+
+  test:
+    runs-on: macos-latest
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
-      - run: xcodebuild -version && xcrun simctl list devices available | tail -30
+      - name: Pick a simulator
+        run: |
+          xcodebuild -version
+          UDID=$(xcrun simctl list devices available -j | python3 -c '
+          import json, re, sys
+          d = json.load(sys.stdin)["devices"]
+          v = lambda k: [int(x) for x in re.findall(r"\d+", k)]
+          c = [(v(k), x["name"], x["udid"]) for k, l in d.items() if "iOS" in k for x in l if re.fullmatch(r"iPhone \d+ Pro", x["name"])]
+          b = max(c); print(b[2]); print(b, file=sys.stderr)')
+          echo "UDID=$UDID" >> "$GITHUB_ENV"
+          xcrun simctl boot "$UDID"
+      - name: Test
+        run: |
+          set -o pipefail
+          xcodebuild test -project PhotoOptimizer.xcodeproj -scheme PhotoOptimizer \
+            -destination "id=$UDID" -derivedDataPath build/dd CODE_SIGNING_ALLOWED=NO \
+            -parallel-testing-enabled NO 2>&1 | grep -E "error:|warning: .*swift|RESULT|Test Case|Executed|\*\*"
+      - name: Screenshots
+        if: always()
+        run: |
+          APP=build/dd/Build/Products/Debug-iphonesimulator/PhotoOptimizer.app
+          mkdir -p build/shots build/demo
+          for f in /System/Library/Desktop\ Pictures/*.heic; do
+            sips -s format jpeg -Z 3000 "$f" --out "build/demo/$(basename "$f" .heic).jpg" >/dev/null || true
+            [ "$(ls build/demo | wc -l)" -ge 3 ] && break
+          done
+          sips -r 90 "build/demo/$(ls build/demo | head -1)" --out build/demo/portrait.jpg >/dev/null || true
+          ls -la build/demo
+          xcrun simctl install "$UDID" "$APP"
+          shot() { # name, screen, demo folder, extra launch arguments
+            xcrun simctl terminate "$UDID" io.github.mozorianer.photooptimizer 2>/dev/null || true
+            SIMCTL_CHILD_DEMO_SCREEN="$2" SIMCTL_CHILD_DEMO_DIR="$3" xcrun simctl launch "$UDID" \
+              io.github.mozorianer.photooptimizer -AppleLanguages "(de)" -AppleLocale de_DE
+            sleep 9; xcrun simctl io "$UDID" screenshot "build/shots/$1.png"
+          }
+          shot 1-start "" ""
+          shot 2-grid "" "$PWD/build/demo"
+          shot 3-photo photo "$PWD/build/demo"
+          shot 4-settings settings ""
+          xcrun simctl ui "$UDID" appearance dark
+          shot 5-grid-dark "" "$PWD/build/demo"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: screenshots
+          path: ios/build/shots
