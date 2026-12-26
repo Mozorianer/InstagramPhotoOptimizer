@@ -55,3 +55,17 @@ Open `PhotoOptimizer.xcodeproj` in Xcode 16 or later. For an unsigned IPA run:
 ```
 
 The iOS workflow in GitHub Actions runs the tests and uploads the same IPA as an artifact.
+
+## TestFlight
+
+The TestFlight workflow archives, signs and uploads the app. It needs an app in App Store Connect with the bundle ID
+`io.github.mozorianer.photooptimizer` and these repository secrets (Settings → Secrets and variables → Actions):
+
+| Secret | Value |
+|---|---|
+| `APPLE_TEAM_ID` | Team ID from the membership page of the developer account |
+| `ASC_KEY_ID` | Key ID of an App Store Connect team API key with the Admin role |
+| `ASC_ISSUER_ID` | Issuer ID shown above the list of keys |
+| `ASC_KEY_P8` | Full text of the downloaded `.p8` file |
+
+Changing `ios/Config/testflight-release.txt` starts an upload.

@@ -179,7 +179,7 @@ final class OptimizerTests: XCTestCase {
 
     /// Instagram in depth: every format and fit mode with portrait, landscape, square and panorama photos.
     func testInstagramEveryFormatFitAndSourceShape() async throws {
-        let shapes = [(4032, 3024), (3000, 4000), (3000, 3000), (6000, 1900)]
+        let shapes = [(2800, 2100), (2100, 2800), (2100, 2100), (5600, 2000)]
         for (w, h) in shapes {
             let source = Self.makePhoto(width: w, height: h, orientation: 1, grain: 0.15)
             for format in Platform.instagram.formats {

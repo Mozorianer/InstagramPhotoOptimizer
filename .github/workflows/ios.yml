@@ -8,22 +8,14 @@ on:
 permissions:
   contents: read
 
-concurrency:
-  group: ios-${{ github.ref }}
-  cancel-in-progress: true
-
 defaults:
   run:
     working-directory: ios
 
 jobs:
   ipa:
-    # Two pools, because GitHub sometimes has no free Apple silicon runner for a long time.
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [macos-15-intel, macos-15]
-    runs-on: ${{ matrix.os }}
+    # Intel, because GitHub often has no free Apple silicon runner.
+    runs-on: macos-26-intel
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
@@ -31,17 +23,25 @@ jobs:
         run: ./build-ipa.sh
       - uses: actions/upload-artifact@v4
         with:
-          name: PhotoOptimizer-unsigned-ipa-${{ matrix.os }}
+          name: PhotoOptimizer-unsigned-ipa
           path: ios/build/PhotoOptimizer-unsigned.ipa
           if-no-files-found: error
 
   test:
-    # Two pools, because GitHub sometimes has no free Apple silicon runner for a long time.
+    name: test (${{ matrix.name }})
+    runs-on: macos-26-intel
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-15-intel, macos-15]
-    runs-on: ${{ matrix.os }}
+        include:
+          - name: platforms
+            args: -only-testing:PhotoOptimizerTests/OptimizerTests/testEveryCombinationMeetsPlatformLimits
+          - name: instagram
+            args: -only-testing:PhotoOptimizerTests/OptimizerTests/testInstagramEveryFormatFitAndSourceShape
+          - name: other
+            args: >-
+              -skip-testing:PhotoOptimizerTests/OptimizerTests/testEveryCombinationMeetsPlatformLimits
+              -skip-testing:PhotoOptimizerTests/OptimizerTests/testInstagramEveryFormatFitAndSourceShape
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
@@ -61,9 +61,9 @@ jobs:
           set -o pipefail
           xcodebuild test -project PhotoOptimizer.xcodeproj -scheme PhotoOptimizer \
             -destination "id=$UDID" -derivedDataPath build/dd CODE_SIGNING_ALLOWED=NO \
-            -parallel-testing-enabled NO 2>&1 | grep -E "error:|warning: .*swift|RESULT|Test Case|Executed|\*\*"
+            -parallel-testing-enabled NO ${{ matrix.args }} 2>&1 | grep --line-buffered -E "error:|warning: .*swift|RESULT|Test Case|Executed|\*\*"
       - name: Screenshots
-        if: always()
+        if: always() && matrix.name == 'other'
         run: |
           APP=build/dd/Build/Products/Debug-iphonesimulator/PhotoOptimizer.app
           mkdir -p build/shots build/demo
@@ -87,7 +87,7 @@ jobs:
           xcrun simctl ui "$UDID" appearance dark
           shot 5-grid-dark "" "$PWD/build/demo"
       - uses: actions/upload-artifact@v4
-        if: always()
+        if: always() && matrix.name == 'other'
         with:
-          name: screenshots-${{ matrix.os }}
+          name: screenshots
           path: ios/build/shots
