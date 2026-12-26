@@ -59,7 +59,7 @@ The iOS workflow in GitHub Actions runs the tests and uploads the same IPA as an
 ## TestFlight
 
 The TestFlight workflow archives, signs and uploads the app. It needs an app in App Store Connect with the bundle ID
-`io.github.mozorianer.photooptimizer` and these repository secrets (Settings → Secrets and variables → Actions):
+`dev.hoeft.photooptimizer` and these repository secrets (Settings → Secrets and variables → Actions):
 
 | Secret | Value |
 |---|---|

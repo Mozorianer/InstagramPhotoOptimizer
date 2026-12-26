@@ -80,9 +80,9 @@ jobs:
           ls -la build/demo
           xcrun simctl install "$UDID" "$APP"
           shot() { # name, screen, demo folder, extra launch arguments
-            xcrun simctl terminate "$UDID" io.github.mozorianer.photooptimizer 2>/dev/null || true
+            xcrun simctl terminate "$UDID" dev.hoeft.photooptimizer 2>/dev/null || true
             SIMCTL_CHILD_DEMO_SCREEN="$2" SIMCTL_CHILD_DEMO_DIR="$3" xcrun simctl launch "$UDID" \
-              io.github.mozorianer.photooptimizer -AppleLanguages "(de)" -AppleLocale de_DE
+              dev.hoeft.photooptimizer -AppleLanguages "(de)" -AppleLocale de_DE
             sleep 9; xcrun simctl io "$UDID" screenshot "build/shots/$1.png"
           }
           shot 1-start "" ""

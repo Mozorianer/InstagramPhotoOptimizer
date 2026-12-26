@@ -20,7 +20,7 @@ jobs:
       - uses: actions/checkout@v4
       - name: Check App Store Connect access
         env:
-          BUNDLE_ID: io.github.mozorianer.photooptimizer
+          BUNDLE_ID: dev.hoeft.photooptimizer
           TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
           KEY_ID: ${{ secrets.ASC_KEY_ID }}
           ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
