@@ -55,3 +55,4 @@ mapping/
 ios/build/
 xcuserdata/
 *.ipa
+.build/

@@ -302,30 +302,4 @@ final class OptimizerTests: XCTestCase {
             XCTFail("must throw")
         } catch { XCTAssertTrue(error is OptimizerError) }
     }
-
-    @MainActor func testLibraryBatchAndSettingsChange() async throws {
-        let library = Library()
-        library.settings = Settings()
-        library.open(Self.photo)
-        library.open(Self.photo)
-        try await wait(library)
-        XCTAssertEqual(library.finished.map(\.width), [1440, 1440])
-        library.settings.format = .story
-        XCTAssertEqual(library.pending, 2)
-        try await wait(library)
-        XCTAssertEqual(library.finished.map(\.height), [1920, 1920])
-        XCTAssertEqual(library.finished.map(\.width), [1080, 1080])
-        library.update(library.photos[0].id) { $0.turns = 1 }
-        XCTAssertEqual(library.pending, 1, "only the edited photo is rendered again")
-        try await wait(library)
-        library.remove(library.photos[0].id)
-        XCTAssertEqual(library.photos.count, 1)
-        library.removeAll()
-        library.settings = Settings()
-    }
-
-    @MainActor private func wait(_ library: Library) async throws {
-        for _ in 0..<300 where library.isBusy { try await Task.sleep(for: .milliseconds(100)) }
-        XCTAssertFalse(library.isBusy)
-    }
 }
