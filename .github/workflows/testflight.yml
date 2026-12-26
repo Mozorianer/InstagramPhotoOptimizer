@@ -13,7 +13,22 @@ concurrency:
   group: testflight
 
 jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check App Store Connect access
+        env:
+          BUNDLE_ID: io.github.mozorianer.photooptimizer
+          TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+        run: ruby ios/ci/check_app_store_connect.rb
+
   upload:
+    needs: check
     runs-on: macos-26-intel
     timeout-minutes: 40
     defaults:
