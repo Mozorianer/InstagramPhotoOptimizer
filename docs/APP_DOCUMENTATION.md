@@ -37,10 +37,10 @@ This app optimizes images locally on-device for Instagram uploads. It supports s
 
 - `Anti-Aliasing Strength`
   - `Off / Low / Medium / High`.
-  - Influences smoothing behavior during downscaling.
+  - Controls how strongly the photo is smoothed before downscaling.
 
 - `HDR Handling`
-  - Appears meaningfully only when HDR-like input is detected.
+  - Shown only when the photo contains an HDR gain map. Off by default, because preserving HDR copies the original without optimizing it.
   - `Preserve HDR`: keeps HDR-compatible source path to avoid SDR flattening.
   - `Force SDR Optimize`: runs the standard SDR optimization path.
   - For SDR images, this setting is effectively irrelevant.
@@ -77,17 +77,17 @@ This app optimizes images locally on-device for Instagram uploads. It supports s
   - adaptive quality profile
 
 ### 5.4 Metadata
-- Copies key EXIF/XMP tags after re-encode.
+- Copies capture date and camera EXIF tags after re-encode. Orientation, XMP and GPS are not copied.
 - Preserve path may bypass re-encode for compatible scenarios.
 
 ### 5.5 HDR Retention
-- HDR-like sources are detected via container/type and metadata hints.
+- HDR sources are detected by their gain map metadata.
 - HDR-preserve path avoids flattening HDR into SDR when enabled.
 - Save/share keeps correct MIME and extension.
 
 ## 6. File and Share Logic
 - Single image output uses cache file naming.
-- Batch output is packed into ZIP.
+- Batch output can be saved to the gallery as single photos or shared as ZIP.
 - Save paths:
   - images to `Pictures/InstagramOptimizer`
   - ZIP to `Downloads/InstagramOptimizer`

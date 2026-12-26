@@ -114,7 +114,7 @@ private data class AdvancedSettings(
     val keepDepthAndXmpMetadata: Boolean = true,
     val depthHandlingMode: DepthHandlingMode = DepthHandlingMode.OPTIMIZE_MAY_LOSE_DEPTH,
     val antiAliasingLevel: Int = 2,
-    val preserveHdrIfAvailable: Boolean = true
+    val preserveHdrIfAvailable: Boolean = false
 )
 
 private data class ZoomDialogImage(
@@ -148,6 +148,7 @@ fun MainScreen(incomingUris: List<Uri>) {
     var selectedImageUris by remember { mutableStateOf<List<Uri>>(emptyList()) }
     var optimizedFile by remember { mutableStateOf<File?>(null) }
     var optimizedZip by remember { mutableStateOf<File?>(null) }
+    var optimizedBatch by remember { mutableStateOf<List<File>>(emptyList()) }
     var optimizeStatus by remember { mutableStateOf<String?>(null) }
     var isOptimizing by remember { mutableStateOf(false) }
     var exportMode by remember { mutableStateOf(ExportMode.POST) }
@@ -511,12 +512,14 @@ fun MainScreen(incomingUris: List<Uri>) {
                                 optimizedZip = null
                                 optimizeStatus = "Single image optimized."
                             } else {
-                                val zip = withContext(Dispatchers.Default) {
+                                val batch = withContext(Dispatchers.Default) {
                                     optimizeMultipleToZip(context, selectedImageUris, exportMode, advancedSettings)
                                 }
-                                optimizedZip = zip
+                                optimizedZip = batch.zip
+                                optimizedBatch = batch.files
                                 optimizedFile = null
-                                optimizeStatus = "Batch optimized and packed as ZIP (${selectedImageUris.size} files)."
+                                optimizeStatus = "${batch.files.size} photos optimized." +
+                                    if (batch.failed > 0) " ${batch.failed} could not be read." else ""
                             }
                         } catch (_: OutOfMemoryError) {
                             optimizeStatus = "Image too large for current settings. Try Standard IG profile."
@@ -668,7 +671,22 @@ fun MainScreen(incomingUris: List<Uri>) {
 
             optimizedZip?.let { zip ->
                 Spacer(modifier = Modifier.height(12.dp))
-                PrimaryAction("Share ZIP", primary, primaryText) { shareZip(context, zip) }
+                PrimaryAction("Save all to Gallery", primary, primaryText) {
+                    scope.launch {
+                        val saved = withContext(Dispatchers.IO) {
+                            optimizedBatch.count { saveOptimizedImage(context, it, exportMode) }
+                        }
+                        Toast.makeText(context, "$saved of ${optimizedBatch.size} photos saved.", Toast.LENGTH_SHORT).show()
+                    }
+                }
+                Spacer(modifier = Modifier.height(10.dp))
+                SecondaryAction(
+                    label = "Share ZIP",
+                    onClick = { shareZip(context, zip) },
+                    surface = surface,
+                    border = border,
+                    textPrimary = textPrimary
+                )
                 Spacer(modifier = Modifier.height(10.dp))
                 SecondaryAction(
                     label = "Save ZIP to Downloads",
@@ -1011,23 +1029,39 @@ private fun SecondaryAction(label: String, onClick: () -> Unit, surface: Color, 
     }
 }
 
+private data class BatchResult(val zip: File, val files: List<File>, val failed: Int)
+
+/** One unreadable photo is skipped instead of discarding the whole batch. */
 private fun optimizeMultipleToZip(
     context: Context,
     uris: List<Uri>,
     mode: ExportMode,
     settings: AdvancedSettings
-): File {
-    val zipFile = File(context.cacheDir, "instagram_optimized_batch.zip")
+): BatchResult {
+    val run = newOutputPrefix(context)
+    val files = uris.mapIndexedNotNull { index, uri ->
+        try {
+            optimizeForInstagram(context, uri, mode, settings, "${run}_${index + 1}.jpg")
+        } catch (_: Exception) {
+            null
+        }
+    }
+    if (files.isEmpty()) throw IOException("No photo could be optimized")
+    val zipFile = File(context.cacheDir, "$run.zip")
     ZipOutputStream(FileOutputStream(zipFile)).use { zos ->
-        uris.forEachIndexed { index, uri ->
-            val optimized = optimizeForInstagram(context, uri, mode, settings, "instagram_optimized_${index + 1}.jpg")
-            val ext = optimized.extension.ifBlank { "jpg" }
-            zos.putNextEntry(ZipEntry("instagram_optimized_${index + 1}.$ext"))
-            optimized.inputStream().use { it.copyTo(zos) }
+        files.forEach { file ->
+            zos.putNextEntry(ZipEntry(file.name))
+            file.inputStream().use { it.copyTo(zos) }
             zos.closeEntry()
         }
     }
-    return zipFile
+    return BatchResult(zipFile, files, uris.size - files.size)
+}
+
+/** A new name per run, so the preview reloads after changing settings. Results of earlier runs are deleted. */
+private fun newOutputPrefix(context: Context): String {
+    context.cacheDir.listFiles { file -> file.name.startsWith("instagram_optimized") }?.forEach { it.delete() }
+    return "instagram_optimized_${System.currentTimeMillis()}"
 }
 
 private fun optimizeForInstagram(
@@ -1035,7 +1069,7 @@ private fun optimizeForInstagram(
     uri: Uri,
     mode: ExportMode,
     settings: AdvancedSettings,
-    outputFileName: String = "instagram_optimized.jpg"
+    outputFileName: String = "${newOutputPrefix(context)}.jpg"
 ): File {
     if (settings.preserveHdrIfAvailable && hasHdrLikeSource(context, uri)) {
         val sourceBytes = getSourceSizeBytes(context, uri)
@@ -1055,7 +1089,7 @@ private fun optimizeForInstagram(
         settings.keepDepthAndXmpMetadata &&
         hasDepthLikeMetadata(context, uri)
     ) {
-        return copyOriginalToCache(context, uri, outputFileName)
+        return copyOriginalToCache(context, uri, outputNameWithSourceExtension(context, uri, outputFileName))
     }
 
     try {
@@ -1133,7 +1167,7 @@ private fun optimizeForInstagramInternal(
         decoder.isMutableRequired = false
     }
 
-    val resizedBitmap = highQualityResize(decodedBitmap, targetWidth, targetHeight)
+    val resizedBitmap = highQualityResize(decodedBitmap, targetWidth, targetHeight, settings.antiAliasingLevel)
     val file = File(context.cacheDir, outputFileName)
     FileOutputStream(file).use { it.write(compressJpegSmart(resizedBitmap, settings)) }
 
@@ -1156,13 +1190,33 @@ private fun compressJpegSmart(bitmap: Bitmap, settings: AdvancedSettings): ByteA
             if (attempt16 != null) return attempt16
         }
 
-        val nextW = (working.width * 0.96f).toInt().coerceAtLeast(900)
-        val nextH = (working.height * 0.96f).toInt().coerceAtLeast(900)
-        if (nextW == working.width || nextH == working.height) return best
-        working = highQualityResize(working, nextW, nextH)
+        val (nextW, nextH) = nextSmallerSize(working.width, working.height) ?: return best
+        working = highQualityResize(working, nextW, nextH, settings.antiAliasingLevel)
         best = encodeJpeg(working, 95)
     }
     return best
+}
+
+/** 4 % smaller with the same aspect ratio, or null once the short edge would fall below 600 px. */
+internal fun nextSmallerSize(width: Int, height: Int): Pair<Int, Int>? {
+    val w = (width * 0.96f).roundToInt()
+    val h = (height * 0.96f).roundToInt()
+    return if (min(w, h) < 600) null else w to h
+}
+
+/** Smoothing before downscaling. Level 0 = off, 1 = low, 2 = medium, 3 = high. */
+internal fun antiAliasingRadius(downscaleRatio: Float, level: Int): Int {
+    val medium = when {
+        downscaleRatio >= 4.0f -> 2
+        downscaleRatio >= 2.4f -> 1
+        else -> 0
+    }
+    return when (level) {
+        0 -> 0
+        1 -> (medium - 1).coerceAtLeast(0)
+        2 -> medium
+        else -> if (downscaleRatio > 1.2f) medium + 1 else 0
+    }
 }
 
 private fun encodeJpeg(bitmap: Bitmap, quality: Int): ByteArray {
@@ -1196,15 +1250,11 @@ private fun computeDecodeSampleSize(sourceWidth: Int, sourceHeight: Int, targetW
     return min(ratioW, ratioH).toInt().coerceAtLeast(1)
 }
 
-private fun highQualityResize(source: Bitmap, targetWidth: Int, targetHeight: Int): Bitmap {
+private fun highQualityResize(source: Bitmap, targetWidth: Int, targetHeight: Int, antiAliasingLevel: Int): Bitmap {
     if (source.width == targetWidth && source.height == targetHeight) return source
 
     val downscaleRatio = maxOf(source.width, source.height).toFloat() / maxOf(targetWidth, targetHeight).toFloat().coerceAtLeast(1f)
-    val blurRadius = when {
-        downscaleRatio >= 4.0f -> 2
-        downscaleRatio >= 2.4f -> 1
-        else -> 0
-    }
+    val blurRadius = antiAliasingRadius(downscaleRatio, antiAliasingLevel)
 
     var current = if (blurRadius > 0) applyBoxBlurSafe(source, blurRadius) else source
     val paint = Paint(Paint.FILTER_BITMAP_FLAG or Paint.DITHER_FLAG).apply {
@@ -1360,33 +1410,15 @@ private fun outputNameWithSourceExtension(context: Context, uri: Uri, fallbackNa
     return "$base.$ext"
 }
 
+/** True only for a real HDR gain map. HEIC or a wide color gamut alone does not make a photo HDR. */
 private fun hasHdrLikeSource(context: Context, uri: Uri): Boolean {
-    val mime = context.contentResolver.getType(uri)?.lowercase().orEmpty()
-    val mimeSuggestsHdrContainer = mime.contains("heic") || mime.contains("heif")
-
-    val xmpSuggestsHdr = try {
+    return try {
         val exif = context.contentResolver.openInputStream(uri)?.use { ExifInterface(it) }
         val xmp = exif?.getAttribute(ExifInterface.TAG_XMP)?.lowercase().orEmpty()
         xmp.contains("gainmap") || xmp.contains("hdrgm") || xmp.contains("ultrahdr") || xmp.contains("iso21496")
     } catch (_: Exception) {
         false
     }
-
-    val wideGamutSuggestsHdr = try {
-        var isWide = false
-        val source = ImageDecoder.createSource(context.contentResolver, uri)
-        ImageDecoder.decodeBitmap(source) { decoder, info, _ ->
-            isWide = info.colorSpace?.isWideGamut == true
-            decoder.setAllocator(ImageDecoder.ALLOCATOR_SOFTWARE)
-            decoder.setTargetSampleSize(32)
-            decoder.isMutableRequired = false
-        }
-        isWide
-    } catch (_: Exception) {
-        false
-    }
-
-    return mimeSuggestsHdrContainer || xmpSuggestsHdr || wideGamutSuggestsHdr
 }
 
 private fun isHdrLikeFile(file: File): Boolean {
@@ -1416,6 +1448,10 @@ private fun rotateByExifOrientationTag(file: File, quarterTurns: Int): Boolean {
     }
 }
 
+/**
+ * Orientation is not copied because ImageDecoder already returns upright pixels. XMP is not copied because it would
+ * describe depth or gain maps that the new file no longer contains. GPS is left out for privacy.
+ */
 private fun copyMetadataForSocialMedia(context: Context, sourceUri: Uri, outputFile: File) {
     try {
         val srcExif = context.contentResolver.openInputStream(sourceUri)?.use { ExifInterface(it) } ?: return
@@ -1430,23 +1466,13 @@ private fun copyMetadataForSocialMedia(context: Context, sourceUri: Uri, outputF
             ExifInterface.TAG_SUBSEC_TIME,
             ExifInterface.TAG_SUBSEC_TIME_ORIGINAL,
             ExifInterface.TAG_SUBSEC_TIME_DIGITIZED,
-            ExifInterface.TAG_ORIENTATION,
             ExifInterface.TAG_MAKE,
             ExifInterface.TAG_MODEL,
             ExifInterface.TAG_F_NUMBER,
             ExifInterface.TAG_EXPOSURE_TIME,
             ExifInterface.TAG_PHOTOGRAPHIC_SENSITIVITY,
             ExifInterface.TAG_FOCAL_LENGTH,
-            ExifInterface.TAG_WHITE_BALANCE,
-            ExifInterface.TAG_GPS_LATITUDE,
-            ExifInterface.TAG_GPS_LATITUDE_REF,
-            ExifInterface.TAG_GPS_LONGITUDE,
-            ExifInterface.TAG_GPS_LONGITUDE_REF,
-            ExifInterface.TAG_GPS_ALTITUDE,
-            ExifInterface.TAG_GPS_ALTITUDE_REF,
-            ExifInterface.TAG_GPS_TIMESTAMP,
-            ExifInterface.TAG_GPS_DATESTAMP,
-            ExifInterface.TAG_XMP
+            ExifInterface.TAG_WHITE_BALANCE
         )
         for (tag in tagsToCopy) {
             srcExif.getAttribute(tag)?.let { outExif.setAttribute(tag, it) }
@@ -1584,7 +1610,7 @@ private fun loadAdvancedSettings(context: Context): AdvancedSettings {
             DepthHandlingMode.OPTIMIZE_MAY_LOSE_DEPTH
         },
         antiAliasingLevel = prefs.getInt("aa_level", 2).coerceIn(0, 3),
-        preserveHdrIfAvailable = prefs.getBoolean("preserve_hdr_if_available", true)
+        preserveHdrIfAvailable = prefs.getBoolean("preserve_hdr_if_available", false)
     )
 }
 
