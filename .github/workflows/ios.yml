@@ -2,7 +2,8 @@ name: iOS
 
 on:
   push:
-    paths: ["ios/**", "!ios/**.md", ".github/workflows/ios.yml"]
+    branches: [main]
+    paths: ["ios/**", "!ios/**.md", "!ios/Config/testflight-release.txt"]
   workflow_dispatch:
 
 permissions:
