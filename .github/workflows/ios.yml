@@ -29,16 +29,25 @@ jobs:
 
   # Image pipeline, natively on macOS: every platform, format and setting.
   test:
+    name: test (${{ matrix.name }})
     runs-on: macos-26-intel
     timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: platforms, args: "--filter testEveryCombination" }
+          - { name: instagram, args: "--filter testInstagramEveryFormat" }
+          - { name: other, args: "--skip testEveryCombination --skip testInstagramEveryFormat" }
     steps:
       - uses: actions/checkout@v4
       - run: swift build --build-tests
-      - run: swift test --skip-build
+      - run: swift test --skip-build ${{ matrix.args }}
 
   # UI state and screenshots in the simulator.
+  # iOS 18, because the iOS 26 simulator does not finish booting on Intel runners.
   simulator:
-    runs-on: macos-26-intel
+    runs-on: macos-15-intel
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4

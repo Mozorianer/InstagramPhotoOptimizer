@@ -53,6 +53,16 @@ struct PhotoView: View {
             .clipShape(RoundedRectangle(cornerRadius: 12))
 
             details(photo, shown)
+            HStack {
+                Button { rotate(3) } label: { Label("Rotate left", systemImage: "rotate.left").frame(maxWidth: .infinity, minHeight: 28) }
+                Button { rotate(1) } label: { Label("Rotate right", systemImage: "rotate.right").frame(maxWidth: .infinity, minHeight: 28) }
+                ShareLink(items: [photo.result?.url].compactMap { $0 }) {
+                    Label("Share", systemImage: "square.and.arrow.up").frame(maxWidth: .infinity, minHeight: 28)
+                }
+                .disabled(photo.result == nil)
+            }
+            .labelStyle(.iconOnly)
+            .buttonStyle(.bordered)
         }
         .padding(16)
         .navigationTitle("Photo")
@@ -62,15 +72,6 @@ struct PhotoView: View {
                 Button(role: .destructive) { library.remove(id); dismiss() } label: { Label("Remove", systemImage: "trash") }
             }
             ToolbarItem(placement: .topBarTrailing) { Button("Done") { dismiss() }.fontWeight(.semibold) }
-            ToolbarItemGroup(placement: .bottomBar) {
-                Button { rotate(3) } label: { Label("Rotate left", systemImage: "rotate.left") }
-                Spacer()
-                if let url = photo.result?.url {
-                    ShareLink(item: url) { Label("Share", systemImage: "square.and.arrow.up") }
-                }
-                Spacer()
-                Button { rotate(1) } label: { Label("Rotate right", systemImage: "rotate.right") }
-            }
         }
         .task(id: photo.source) {
             let url = photo.source
@@ -90,9 +91,8 @@ struct PhotoView: View {
                 Text(verbatim: "\(Int(photo.sourceSize.width)) × \(Int(photo.sourceSize.height)) · \(photo.sourceBytes.formatted(.byteCount(style: .file)))")
             case .result:
                 if let r = photo.result {
-                    let hdr = r.isHDR ? " · HDR" : ""
-                    Text("\(r.width) × \(r.height) · \(r.bytes.formatted(.byteCount(style: .file))) · JPEG quality \(Int((r.quality * 100).rounded())) %")
-                        + Text(verbatim: hdr)
+                    let size = "\(r.width) × \(r.height) · \(r.bytes.formatted(.byteCount(style: .file)))\(r.isHDR ? " · HDR" : "")"
+                    Text("\(size) · JPEG quality \(Int((r.quality * 100).rounded())) %")
                 } else { Text("Optimizing …") }
             }
         }

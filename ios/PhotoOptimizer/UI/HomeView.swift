@@ -43,7 +43,9 @@ struct HomeView: View {
         #if DEBUG
         .task {
             switch ProcessInfo.processInfo.environment["DEMO_SCREEN"] {
-            case "settings": isShowingSettings = true
+            case "settings":
+                try? await Task.sleep(for: .seconds(1))
+                isShowingSettings = true
             case "photo":
                 try? await Task.sleep(for: .seconds(2))
                 opened = library.photos.first?.id
@@ -255,31 +257,36 @@ private struct ActionBar: View {
 
     var body: some View {
         let done = library.finished
-        HStack(spacing: 12) {
-            Button { Task { await library.save() } } label: {
-                Group {
-                    if library.isBusy {
-                        HStack(spacing: 10) {
-                            ProgressView()
-                            Text("\(done.count) of \(library.photos.count + library.importing) ready").monospacedDigit()
-                        }
-                    } else if library.allSaved {
-                        Label("Saved", systemImage: "checkmark")
-                    } else {
-                        Label("Save \(done.count) photos", systemImage: "square.and.arrow.down")
-                    }
+        Group {
+            if library.isBusy {
+                let total = library.photos.count + library.importing
+                ProgressView(value: Double(library.photos.count - library.pending), total: Double(max(total, 1))) {
+                    Text("\(done.count) of \(total) ready").font(.headline).monospacedDigit()
                 }
-                .font(.headline)
-                .frame(maxWidth: .infinity)
-            }
-            .buttonStyle(.borderedProminent)
-            .disabled(library.isBusy || library.isSaving || library.allSaved || done.isEmpty)
+                .frame(minHeight: 50)
+            } else {
+                HStack(spacing: 12) {
+                    Button { Task { await library.save() } } label: {
+                        Group {
+                            if library.allSaved {
+                                Label("Saved", systemImage: "checkmark")
+                            } else {
+                                Label("Save \(done.count) photos", systemImage: "square.and.arrow.down")
+                            }
+                        }
+                        .font(.headline)
+                        .frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .disabled(library.isSaving || library.allSaved || done.isEmpty)
 
-            ShareLink(items: done.map(\.url)) {
-                Label("Share", systemImage: "square.and.arrow.up").labelStyle(.iconOnly).font(.headline)
+                    ShareLink(items: done.map(\.url)) {
+                        Label("Share", systemImage: "square.and.arrow.up").labelStyle(.iconOnly).font(.headline)
+                    }
+                    .buttonStyle(.bordered)
+                    .disabled(done.isEmpty)
+                }
             }
-            .buttonStyle(.bordered)
-            .disabled(library.isBusy || done.isEmpty)
         }
         .controlSize(.large)
         .padding(.horizontal, 16)

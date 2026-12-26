@@ -371,16 +371,6 @@
         }
       }
     },
-    "%lld × %lld · %@ · JPEG quality %lld %%": {
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%lld × %lld · %@ · JPEG-Qualität %lld %%"
-          }
-        }
-      }
-    },
     "Save automatically": {
       "localizations": {
         "de": {
@@ -663,6 +653,16 @@
     },
     "Photo Optimizer": {
       "shouldTranslate": false
+    },
+    "%@ · JPEG quality %lld %%": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ · JPEG-Qualität %lld %%"
+          }
+        }
+      }
     }
   },
   "version": "1.0"
