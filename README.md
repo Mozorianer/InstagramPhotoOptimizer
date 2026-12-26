@@ -1,5 +1,7 @@
 # Instagram Photo Optimizer (Android)
 
+> Looking for iPhone and iPad? See the [iOS app](ios/README.md).
+
 Offline-first Android app to optimize photos for Instagram uploads.
 You all know that the compression for photos is much more aggresive on Android, meanwhile on Apple Devices the compression isn't that aggresive. According to this [Reddit Post](https://www.reddit.com/r/AskPhotography/comments/m66yx0/bad_picture_quality_when_uploaded_to_instagram/) there are some techniques to get better image quality. This app automatically applies these techniques to selected images.
 Built with Kotlin + Jetpack Compose + Material 3.
@@ -19,7 +21,7 @@ Built with Kotlin + Jetpack Compose + Material 3.
 - Result canvas rotation (`↺` / `↻`) after optimization
   - Rotation is persisted into the optimized file
 - Direct Instagram share for single-image output
-- ZIP export/share for batch output
+- Save a batch to the gallery or share it as ZIP
 - Local gallery/downloads save
 - Fully offline processing
 
