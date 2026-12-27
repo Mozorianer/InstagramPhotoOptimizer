@@ -7,7 +7,11 @@ struct MainView: View {
     @Environment(Library.self) private var library
     @State private var selection: Set<Photo.ID> = []
     @State private var picked: [PhotosPickerItem] = []
+    @State private var columns = NavigationSplitViewVisibility.detailOnly
     @State private var isPicking = false
+    #if DEBUG
+    @Environment(\.openSettings) private var openSettings
+    #endif
     @State private var isDropping = false
     @State private var isConfirmingClear = false
 
@@ -15,23 +19,24 @@ struct MainView: View {
     private var shown: Photo? { library.photos.first { selection.contains($0.id) } ?? library.photos.first }
 
     var body: some View {
-        Group {
-            if library.photos.isEmpty && library.importing == 0 {
-                VStack(spacing: 0) {
-                    TargetBar()
+        let isEmpty = library.photos.isEmpty && library.importing == 0
+        NavigationSplitView(columnVisibility: $columns) {
+            sidebar.navigationSplitViewColumnWidth(min: 220, ideal: 260, max: 380)
+        } detail: {
+            VStack(spacing: 0) {
+                TargetBar()
+                if isEmpty {
                     EmptyDrop(isTargeted: isDropping) { isPicking = true }
-                }
-            } else {
-                NavigationSplitView {
-                    sidebar.navigationSplitViewColumnWidth(min: 220, ideal: 260, max: 380)
-                } detail: {
-                    VStack(spacing: 0) {
-                        TargetBar()
-                        if let shown { DetailView(photo: shown).id(shown.id) } else { ProgressView().frame(maxHeight: .infinity) }
-                        ActionBar()
-                    }
+                } else {
+                    if let shown { DetailView(photo: shown).id(shown.id) } else { ProgressView().frame(maxHeight: .infinity) }
+                    ActionBar()
                 }
             }
+        }
+        // The list appears together with the first file.
+        .onChange(of: isEmpty) { columns = isEmpty ? .detailOnly : .all }
+        .onChange(of: library.photos.map(\.id)) { _, ids in
+            if selection.isDisjoint(with: ids) { selection = Set(ids.prefix(1)) }
         }
         .onDrop(of: [.fileURL, .image, .movie], isTargeted: $isDropping) { providers in
             Files.receive(providers) { library.open($0) }
@@ -58,9 +63,12 @@ struct MainView: View {
         }
         #if DEBUG
         .task {
-            guard ProcessInfo.processInfo.environment["DEMO_SCREEN"] == "video" else { return }
+            let screen = ProcessInfo.processInfo.environment["DEMO_SCREEN"]
+            if screen == "settings" { openSettings() }
+            guard screen == "video" || screen == "save" else { return }
             for _ in 0..<60 where library.isBusy || library.photos.isEmpty { try? await Task.sleep(for: .milliseconds(250)) }
             selection = Set(library.photos.filter { $0.kind == .video }.map(\.id))
+            if screen == "save" { await library.save() }
         }
         #endif
     }
@@ -153,6 +161,7 @@ private struct TargetBar: View {
                     format.pickerStyle(.segmented).fixedSize()
                     format.pickerStyle(.menu).fixedSize()
                 }
+                .layoutPriority(1)
             }
             Spacer(minLength: 0)
             if library.needsFitChoice {
@@ -244,6 +253,7 @@ private struct ActionBar: View {
                     }
                     Button("Save to Photos") { Task { await library.saveToPhotos(all: true) } }
                 } label: { Image(systemName: "ellipsis") }
+                    .menuIndicator(.hidden)
                     .fixedSize()
                     .accessibilityLabel("Save options")
                     .disabled(library.isSaving || done.isEmpty)

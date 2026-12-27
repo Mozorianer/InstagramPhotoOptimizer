@@ -43,7 +43,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// CI screenshots: DEMO_DIR points to a folder of sample files.
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.activate(ignoringOtherApps: true)
-        guard let path = ProcessInfo.processInfo.environment["DEMO_DIR"] else { return }
+        guard let path = ProcessInfo.processInfo.environment["DEMO_DIR"], !path.isEmpty else { return }
         library.open(Files.expand([URL(fileURLWithPath: path)]))
     }
     #endif
@@ -83,7 +83,7 @@ enum Files {
     }
 
     /// Files from Finder, or pictures dragged out of Photos or a browser.
-    static func receive(_ providers: [NSItemProvider], then: @escaping @MainActor ([URL]) -> Void) {
+    nonisolated static func receive(_ providers: [NSItemProvider], then: @escaping @MainActor ([URL]) -> Void) {
         let group = DispatchGroup(), lock = NSLock()
         var found = [URL?](repeating: nil, count: providers.count)
         func finish(_ index: Int, _ url: URL?) {

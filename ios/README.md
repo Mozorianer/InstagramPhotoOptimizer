@@ -1,4 +1,4 @@
-# Photo Optimizer for iOS
+# Photo Optimizer for iOS and macOS
 
 Native SwiftUI app (iOS 17+, iPhone and iPad, English and German). It has no dependencies and works offline.
 
@@ -9,6 +9,16 @@ Native SwiftUI app (iOS 17+, iPhone and iPad, English and German). It has no dep
 Tap a photo or video to compare it with the original: move the divider, or hold a finger on the picture to see only the
 original. Both share the same zoom. There you can also rotate it or move the crop. The app also adds an
 **Optimize Photos** action to Shortcuts, so photos can be optimized without opening the app.
+
+## Mac app
+
+`PhotoOptimizerMac` is a native macOS app (macOS 14+, Apple silicon and Intel) with the same optimizer. Drop photos, videos or
+folders on the window or the Dock icon. Results are saved to `Pictures/Photo Optimizer` (changeable) under their original
+name, or can be dragged out of the list.
+
+`./build-mac.sh` builds `build/PhotoOptimizer-Mac.dmg`; so does the "Mac app" workflow in GitHub Actions, which is started by
+hand. The app is not notarized by Apple, so macOS blocks the first start: open it once, then choose System Settings → Privacy &
+Security → Open Anyway.
 
 ## Formats
 

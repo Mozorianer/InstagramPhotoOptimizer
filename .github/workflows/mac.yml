@@ -58,5 +58,6 @@ jobs:
           }
           shot 1-empty "" "" 8
           shot 2-photo "" "$PWD/build/demo" 16
-          shot 3-zoom zoom "$PWD/build/demo" 18
-          shot 4-video video "$PWD/build/demo" 20
+          shot 3-settings settings "" 8
+          shot 4-save save "$PWD/build/demo" 20
+          ls -l "$HOME/Pictures/Photo Optimizer" | sed 's/^/SAVED error-filter /'
