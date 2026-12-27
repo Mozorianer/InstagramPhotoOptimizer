@@ -1,8 +1,9 @@
 name: TestFlight
 
-# Runs when the release marker changes, or by hand once this file is on the default branch.
+# Runs when the release marker changes on main, or by hand.
 on:
   push:
+    branches: [main]
     paths: ["ios/Config/testflight-release.txt"]
   workflow_dispatch:
 
