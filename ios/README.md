@@ -3,11 +3,12 @@
 Native SwiftUI app (iOS 17+, iPhone and iPad, English and German). It has no dependencies and works offline.
 
 1. Choose the target app and, if you like, a format.
-2. Pick photos. They are optimized right away.
+2. Pick photos and videos. They are optimized right away.
 3. Save all of them or share them.
 
-Tap a photo to compare it with the original, rotate it or move the crop. The app also adds an **Optimize Photos**
-action to Shortcuts, so photos can be optimized without opening the app.
+Tap a photo or video to compare it with the original: move the divider, or hold a finger on the picture to see only the
+original. Both share the same zoom. There you can also rotate it or move the crop. The app also adds an
+**Optimize Photos** action to Shortcuts, so photos can be optimized without opening the app.
 
 ## Formats
 
@@ -37,6 +38,17 @@ action to Shortcuts, so photos can be optimized without opening the app.
 - Best practice without a published limit: Facebook, Snapchat, WhatsApp, the pixel widths for LinkedIn and Pinterest,
   and Instagram 3:4 (offered in the app; the API documentation still lists 4:5 as the tallest ratio).
 
+## Videos
+
+- Up to 1080 × 1920 or 1920 × 1080 with the same format choices as photos, and at most 60 frames per second.
+- A video that is already ideal (size, codec, data rate, no HDR) is copied without encoding it again.
+- Everything else becomes H.264 High with up to 25 Mbit/s, AAC sound at 48 kHz and a key frame every 2 seconds. This follows
+  Meta's [specification for Reels](https://developers.facebook.com/documentation/instagram-platform/instagram-graph-api/reference/ig-user/media),
+  except for the sound, which uses 192 instead of 128 kbit/s.
+- HDR is converted to standard range, because many apps show HDR videos washed out.
+- Byte limits: Instagram 300 MB (Meta), X 512 MB ([X](https://docs.x.com/x-api/media/quickstart/best-practices)), Bluesky 300 MB
+  (press reports). The limits for the other apps are cautious assumptions. Videos are not shortened.
+
 ## How quality is kept
 
 - One Lanczos resize in linear light, straight from the original to the final size.
@@ -54,7 +66,8 @@ Open `PhotoOptimizer.xcodeproj` in Xcode 16 or later. For an unsigned IPA run:
 ./build-ipa.sh
 ```
 
-The iOS workflow in GitHub Actions runs the tests and uploads the same IPA as an artifact.
+Tests run only by hand: `swift test` in this folder on a Mac, or the "iOS check" workflow in GitHub Actions, which also
+takes screenshots.
 
 ## TestFlight
 
