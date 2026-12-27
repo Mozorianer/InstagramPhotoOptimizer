@@ -65,7 +65,7 @@ final class CompareUIView: UIView, UIScrollViewDelegate {
         addSubview(resultLabel)
         buildHandle()
 
-        let hold = UILongPressGestureRecognizer(target: self, action: #selector(hold(_:)))
+        let hold = UILongPressGestureRecognizer(target: self, action: #selector(holdOriginal(_:)))
         hold.minimumPressDuration = 0.18
         scroll.addGestureRecognizer(hold)
         let tap = UITapGestureRecognizer(target: self, action: #selector(toggleZoom(_:)))
@@ -145,7 +145,7 @@ final class CompareUIView: UIView, UIScrollViewDelegate {
         updateDivider()
     }
 
-    @objc private func move(_ pan: UIPanGestureRecognizer) {
+    @objc private func dragDivider(_ pan: UIPanGestureRecognizer) {
         setDivider(pan.location(in: self).x / max(1, bounds.width))
     }
 
@@ -155,7 +155,7 @@ final class CompareUIView: UIView, UIScrollViewDelegate {
         updateDivider()
     }
 
-    @objc private func hold(_ press: UILongPressGestureRecognizer) {
+    @objc private func holdOriginal(_ press: UILongPressGestureRecognizer) {
         guard !handle.isHidden else { return }
         switch press.state {
         case .began: isHolding = true
@@ -202,7 +202,7 @@ final class CompareUIView: UIView, UIScrollViewDelegate {
             knob.centerXAnchor.constraint(equalTo: handle.centerXAnchor),
             knob.centerYAnchor.constraint(equalTo: handle.centerYAnchor),
         ])
-        handle.addGestureRecognizer(UIPanGestureRecognizer(target: self, action: #selector(move(_:))))
+        handle.addGestureRecognizer(UIPanGestureRecognizer(target: self, action: #selector(dragDivider(_:))))
         handle.isAccessibilityElement = true
         handle.accessibilityLabel = String(localized: "Compare slider")
         handle.accessibilityTraits = .adjustable

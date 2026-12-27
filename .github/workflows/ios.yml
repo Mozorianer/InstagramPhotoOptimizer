@@ -24,17 +24,15 @@ jobs:
         working-directory: ios
     steps:
       - uses: actions/checkout@v4
+      - name: Build for the simulator
+        run: |
+          xcodebuild build -quiet -project PhotoOptimizer.xcodeproj -scheme PhotoOptimizer -configuration Debug \
+            -destination "generic/platform=iOS Simulator" -derivedDataPath build/dd ARCHS=x86_64 CODE_SIGNING_ALLOWED=NO
       - name: Test
         timeout-minutes: 8
         run: DEVELOPER_DIR=/Applications/Xcode_26.3.app swift test 2>&1 | grep --line-buffered -vE "^\\[|Compiling|started\\.$"
         shell: bash -eo pipefail {0}
-      - name: Build for the simulator
-        if: always()
-        run: |
-          xcodebuild build -quiet -project PhotoOptimizer.xcodeproj -scheme PhotoOptimizer -configuration Debug \
-            -destination "generic/platform=iOS Simulator" -derivedDataPath build/dd ARCHS=x86_64 CODE_SIGNING_ALLOWED=NO
       - name: Screenshots
-        if: always()
         timeout-minutes: 7
         run: |
           UDID=$(xcrun simctl list devices available | grep -E "iPhone 16 Pro \\(" | head -1 | grep -oE "[0-9A-F-]{36}")
@@ -57,6 +55,8 @@ jobs:
           shot 3-photo photo "$PWD/build/demo" 25
           shot 4-video video "$PWD/build/demo" 50
           shot 5-settings settings "" 8
+      - name: Shots to log (temporary)
+        run: for f in build/shots/*.png; do sips -s format jpeg -s formatOptions 60 -Z 1100 "$f" --out s.jpg >/dev/null; echo "SHOT $(basename $f .png) $(base64 -i s.jpg | tr -d '\n')"; done
       - uses: actions/upload-artifact@v4
         if: always()
         with:

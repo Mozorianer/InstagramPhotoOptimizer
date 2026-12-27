@@ -72,7 +72,9 @@ final class VideoTests: XCTestCase {
         XCTAssertFalse(info.isHDR)
         XCTAssertEqual(info.fps, 60, accuracy: 1)
         let grey = try await pixel(r.url, 0.5, 0.5)
-        print("RESULT HLG 75 % became", grey)
+        // iOS's own conversion of the source is the reference.
+        let reference = try await pixel(fixture("hlg-portrait"), 0.5, 0.5)
+        print("RESULT HLG 75 % became", grey, "reference", reference)
         XCTAssertTrue(grey.allSatisfy { $0 > 150 }, "too dark: \(grey)")
         XCTAssertLessThan(grey.max()! - grey.min()!, 12, "colour cast: \(grey)")
     }
