@@ -56,3 +56,4 @@ ios/build/
 xcuserdata/
 *.ipa
 .build/
+*.dmg

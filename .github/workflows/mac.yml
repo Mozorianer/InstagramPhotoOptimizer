@@ -1,0 +1,62 @@
+name: Mac app
+
+# Only by hand: Actions > Mac app > Run workflow. The DMG is under "Artifacts" on the page of the run.
+on:
+  workflow_dispatch:
+  push:
+    branches: ["claude/friendly-faraday-vwakfi"]
+    paths: ["ios/PhotoOptimizerMac/**", ".github/workflows/mac.yml", "ios/PhotoOptimizer/**", "ios/PhotoOptimizer.xcodeproj/**"]
+
+permissions:
+  contents: read
+
+jobs:
+  dmg:
+    runs-on: macos-26-intel
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: ios
+    steps:
+      - uses: actions/checkout@v4
+      - run: ./build-mac.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PhotoOptimizer-Mac
+          path: ios/build/PhotoOptimizer-Mac.dmg
+
+  # Temporary while developing.
+  look:
+    runs-on: macos-15-intel
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: ios
+    steps:
+      - uses: actions/checkout@v4
+      - name: iOS still compiles
+        run: |
+          xcodebuild build -quiet -project PhotoOptimizer.xcodeproj -scheme PhotoOptimizer -configuration Debug \
+            -destination "generic/platform=iOS Simulator" -derivedDataPath build/dd ARCHS=x86_64 CODE_SIGNING_ALLOWED=NO
+      - name: Build
+        if: always()
+        run: xcodebuild build -quiet -project PhotoOptimizer.xcodeproj -scheme PhotoOptimizerMac -configuration Debug -destination "platform=macOS,arch=x86_64" -derivedDataPath build/dd
+      - name: Look
+        timeout-minutes: 6
+        run: |
+          mkdir -p build/demo
+          for f in /System/Library/Desktop\ Pictures/*.heic; do
+            sips -s format jpeg -Z 3000 "$f" --out "build/demo/$(basename "$f" .heic).jpg" >/dev/null || true
+            [ "$(ls build/demo | wc -l)" -ge 2 ] && break
+          done
+          cp PhotoOptimizerTests/Fixtures/wide.mov build/demo/zz.mov
+          A="build/dd/Build/Products/Debug/Photo Optimizer.app/Contents/MacOS/Photo Optimizer"
+          shot() {
+            DEMO_SCREEN="$2" DEMO_DIR="$3" "$A" -AppleLanguages "(de)" -AppleLocale de_DE & P=$!
+            sleep "$4"; screencapture -x s.png; kill $P || echo "CRASHED $1"
+            sips -s format jpeg -s formatOptions 60 -Z 1400 s.png --out s.jpg >/dev/null; echo "SHOT $1 $(base64 -i s.jpg | tr -d '\n')"
+          }
+          shot 1-empty "" "" 8
+          shot 2-photo "" "$PWD/build/demo" 16
+          shot 3-zoom zoom "$PWD/build/demo" 18
+          shot 4-video video "$PWD/build/demo" 20

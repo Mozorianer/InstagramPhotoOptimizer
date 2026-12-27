@@ -97,7 +97,7 @@ actor Optimizer {
         let rect = CGRect(origin: .zero, size: layout.canvas)
         let composed = Self.compose(sdr, layout: layout, settings: settings)
 
-        if #available(iOS 18.0, *), let hdr {
+        if #available(iOS 18.0, macOS 15.0, *), let hdr {
             let quality = CIImageRepresentationOption(rawValue: kCGImageDestinationLossyCompressionQuality as String)
             let composedHDR = Self.compose(hdr, layout: layout, settings: settings)
             let properties = Dictionary(uniqueKeysWithValues: metadata.map { ($0.key as String, $0.value) })
@@ -185,7 +185,7 @@ actor Optimizer {
     }
 
     private static func hdrVersion(of url: URL) -> CIImage? {
-        guard #available(iOS 18.0, *),
+        guard #available(iOS 18.0, macOS 15.0, *),
               let image = CIImage(contentsOf: url, options: [.applyOrientationProperty: true, .expandToHDR: true]),
               image.contentHeadroom > 1 else { return nil }
         return image

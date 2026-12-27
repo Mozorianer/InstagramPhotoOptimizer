@@ -237,7 +237,7 @@ private struct PhotoCell: View {
             ZStack {
                 RoundedRectangle(cornerRadius: 14).fill(.fill.quaternary)
                 if let image = photo.thumbnail {
-                    Image(uiImage: image).resizable().scaledToFit()
+                    Image(decorative: image, scale: 1).resizable().scaledToFit()
                         .clipShape(RoundedRectangle(cornerRadius: 6))
                         .padding(6)
                         .opacity(photo.isDone ? 1 : 0.45)

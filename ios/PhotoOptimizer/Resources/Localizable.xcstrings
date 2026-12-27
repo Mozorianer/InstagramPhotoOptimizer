@@ -693,6 +693,186 @@
           }
         }
       }
+    },
+    "Drop photos and videos here": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fotos und Videos hierher ziehen"
+          }
+        }
+      }
+    },
+    "They are optimized right away, entirely on your Mac. Folders work too.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sie werden sofort optimiert, komplett auf deinem Mac. Ordner gehen auch."
+          }
+        }
+      }
+    },
+    "Choose files …": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dateien auswählen …"
+          }
+        }
+      }
+    },
+    "From Photos …": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aus Fotos …"
+          }
+        }
+      }
+    },
+    "Open …": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Öffnen …"
+          }
+        }
+      }
+    },
+    "Format": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Format"
+          }
+        }
+      }
+    },
+    "Save": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sichern"
+          }
+        }
+      }
+    },
+    "Save to another folder …": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In anderem Ordner sichern …"
+          }
+        }
+      }
+    },
+    "Save to Photos": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In Fotos sichern"
+          }
+        }
+      }
+    },
+    "Show in Finder": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Im Finder zeigen"
+          }
+        }
+      }
+    },
+    "Save options": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sicherungsoptionen"
+          }
+        }
+      }
+    },
+    "Hold to see the original. Pinch or double-click to zoom.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gedrückt halten zeigt das Original. Zoomen mit zwei Fingern oder Doppelklick."
+          }
+        }
+      }
+    },
+    "Save folder": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sicherungsordner"
+          }
+        }
+      }
+    },
+    "Change …": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ändern …"
+          }
+        }
+      }
+    },
+    "Choose": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Auswählen"
+          }
+        }
+      }
+    },
+    "Finished files go straight to this folder. Originals are never changed.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fertige Dateien landen direkt in diesem Ordner. Originale werden nie verändert."
+          }
+        }
+      }
+    },
+    "The location is removed unless you turn this on. Everything stays on your Mac.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Der Standort wird entfernt, solange du das nicht einschaltest. Alles bleibt auf deinem Mac."
+          }
+        }
+      }
+    },
+    "Your original files are not changed.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deine Originaldateien bleiben unverändert."
+          }
+        }
+      }
     }
   },
   "version": "1.0"

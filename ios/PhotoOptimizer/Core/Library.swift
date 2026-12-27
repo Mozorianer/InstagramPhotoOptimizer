@@ -8,10 +8,37 @@ import UniformTypeIdentifiers
 /// Copies the untouched original (HEIC, RAW, ...) out of the picker without loading it into memory.
 struct PickedFile: Transferable {
     let url: URL
+    let name: String
+
+    init(_ file: URL) throws {
+        url = try Workspace.importCopy(of: file)
+        name = file.deletingPathExtension().lastPathComponent
+    }
 
     static var transferRepresentation: some TransferRepresentation {
-        FileRepresentation(importedContentType: .image) { PickedFile(url: try Workspace.importCopy(of: $0.file)) }
-        FileRepresentation(importedContentType: .movie) { PickedFile(url: try Workspace.importCopy(of: $0.file)) }
+        FileRepresentation(importedContentType: .image) { try PickedFile($0.file) }
+        FileRepresentation(importedContentType: .movie) { try PickedFile($0.file) }
+    }
+}
+
+/// The few things that differ between iOS and macOS.
+@MainActor private enum Device {
+    #if os(macOS)
+    private static var activity: NSObjectProtocol?
+    /// macOS keeps working in the background.
+    static let isInactive = false
+    #else
+    static var isInactive: Bool { UIApplication.shared.applicationState != .active }
+    #endif
+
+    /// Videos take a while; the device must not go to sleep meanwhile.
+    static func stayAwake(_ on: Bool) {
+        #if os(macOS)
+        if let activity { ProcessInfo.processInfo.endActivity(activity) }
+        activity = on ? ProcessInfo.processInfo.beginActivity(options: .userInitiated, reason: "Optimizing") : nil
+        #else
+        UIApplication.shared.isIdleTimerDisabled = on
+        #endif
     }
 }
 
@@ -28,6 +55,19 @@ enum Workspace {
         try FileManager.default.copyItem(at: url, to: copy)
         return copy
     }
+
+    /// Never overwrites: adds " 2", " 3", ... to the name if needed.
+    static func export(_ url: URL, to folder: URL) throws -> URL {
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let base = url.deletingPathExtension().lastPathComponent
+        var target = folder.appendingPathComponent(url.lastPathComponent), n = 2
+        while FileManager.default.fileExists(atPath: target.path) {
+            target = folder.appendingPathComponent("\(base) \(n)").appendingPathExtension(url.pathExtension)
+            n += 1
+        }
+        try FileManager.default.copyItem(at: url, to: target)
+        return target
+    }
 }
 
 /// A photo or video on the home screen.
@@ -37,6 +77,8 @@ struct Photo: Identifiable {
     let sourceSize: CGSize
     let sourceBytes: Int
     let number: Int
+    /// Name of the original file without its extension.
+    let name: String
     var kind = MediaKind.photo
     /// Seconds, videos only.
     var duration = 0.0
@@ -44,7 +86,7 @@ struct Photo: Identifiable {
     var progress = 0.0
     var edit = Edit()
     var result: OptimizedPhoto?
-    var thumbnail: UIImage?
+    var thumbnail: CGImage?
     var error: String?
     var isSaved = false
 
@@ -97,32 +139,38 @@ final class Library {
         importing += items.count
         var failed = 0
         for item in items {
-            if let file = try? await item.loadTransferable(type: PickedFile.self), await append(file.url) {} else { failed += 1 }
+            if let file = try? await item.loadTransferable(type: PickedFile.self), await append(file.url, name: file.name) {} else { failed += 1 }
             importing -= 1
         }
         finishImport(failed: failed)
     }
 
     /// Photos and videos handed over by another app or Files.
-    func open(_ url: URL) {
-        let scoped = url.startAccessingSecurityScopedResource()
-        let copy = try? Workspace.importCopy(of: url)
-        if scoped { url.stopAccessingSecurityScopedResource() }
-        importing += 1
+    func open(_ url: URL) { open([url]) }
+
+    func open(_ urls: [URL]) {
+        importing += urls.count
         Task {
-            var ok = false
-            if let copy { ok = await append(copy) }
-            importing -= 1
-            finishImport(failed: ok ? 0 : 1)
+            var failed = 0
+            for url in urls {
+                let copy = await Task.detached {
+                    let scoped = url.startAccessingSecurityScopedResource()
+                    defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+                    return try? Workspace.importCopy(of: url)
+                }.value
+                if let copy, await append(copy, name: url.deletingPathExtension().lastPathComponent) {} else { failed += 1 }
+                importing -= 1
+            }
+            finishImport(failed: failed)
         }
     }
 
-    private func append(_ url: URL) async -> Bool {
+    private func append(_ url: URL, name: String) async -> Bool {
         let bytes = (try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0
         if let size = Thumbnail.size(of: url) {
-            photos.append(Photo(source: url, sourceSize: size, sourceBytes: bytes, number: nextNumber))
+            photos.append(Photo(source: url, sourceSize: size, sourceBytes: bytes, number: nextNumber, name: name))
         } else if let video = await VideoInfo.load(url) {
-            photos.append(Photo(source: url, sourceSize: video.size, sourceBytes: bytes, number: nextNumber,
+            photos.append(Photo(source: url, sourceSize: video.size, sourceBytes: bytes, number: nextNumber, name: name,
                                 kind: .video, duration: video.duration))
         } else {
             try? FileManager.default.removeItem(at: url)
@@ -148,7 +196,7 @@ final class Library {
     func removeAll() {
         work?.cancel()
         work = nil
-        UIApplication.shared.isIdleTimerDisabled = false
+        Device.stayAwake(false)
         photos = []
         nextNumber = 1
         Workspace.reset()
@@ -200,33 +248,40 @@ final class Library {
     }
 
     private func run() async {
-        // Videos take a while; the screen must not lock meanwhile.
-        UIApplication.shared.isIdleTimerDisabled = true
+        Device.stayAwake(true)
         while !Task.isCancelled, let photo = photos.first(where: { !$0.isDone }) {
             let settings = settings
+            #if os(macOS)
+            // Files are saved and dragged under this name, so it stays readable; the folder makes it unique.
+            let folder = Workspace.results.appendingPathComponent(UUID().uuidString, isDirectory: true)
+            let format = settings.format == .auto ? "" : "-" + settings.format.label.replacingOccurrences(of: ":", with: "x")
+            let name = "\(photo.name)-\(settings.platform.rawValue)\(format)"
+            #else
+            let folder = Workspace.results
             let name = String(format: "%@-%03d-%@", settings.platform.rawValue, photo.number, String(UUID().uuidString.prefix(4)))
+            #endif
             var output: OptimizedPhoto?
-            var thumbnail: UIImage?
+            var thumbnail: CGImage?
             var failure: String?
             do {
                 let result: OptimizedPhoto
                 if photo.kind == .video {
                     result = try await Optimizer.shared.optimizeVideo(
-                        photo.source, settings: settings, edit: photo.edit, name: name, in: Workspace.results
+                        photo.source, settings: settings, edit: photo.edit, name: name, in: folder
                     ) { [weak self] value in
                         Task { @MainActor in self?.setProgress(value, of: photo.id) }
                     }
-                    thumbnail = await VideoInfo.frame(of: result.url, at: 0, maxPixel: 700).map { UIImage(cgImage: $0) }
+                    thumbnail = await VideoInfo.frame(of: result.url, at: 0, maxPixel: 700)
                 } else {
                     result = try await Optimizer.shared.optimize(photo.source, settings: settings, edit: photo.edit,
-                                                                 name: name, in: Workspace.results)
-                    thumbnail = await Task.detached { Thumbnail.make(result.url, maxPixel: 700).map { UIImage(cgImage: $0) } }.value
+                                                                 name: name, in: folder)
+                    thumbnail = await Task.detached { Thumbnail.make(result.url, maxPixel: 700) }.value
                 }
                 output = result
             } catch {
                 // iOS stops the graphics chip for apps in the background. Try again once the app is visible.
-                if !Task.isCancelled, UIApplication.shared.applicationState != .active {
-                    while !Task.isCancelled, UIApplication.shared.applicationState != .active {
+                if !Task.isCancelled, Device.isInactive {
+                    while !Task.isCancelled, Device.isInactive {
                         try? await Task.sleep(for: .milliseconds(500))
                     }
                     continue
@@ -245,13 +300,46 @@ final class Library {
         }
         guard !Task.isCancelled else { return }
         work = nil
-        UIApplication.shared.isIdleTimerDisabled = false
+        Device.stayAwake(false)
         if settings.autoSave, importing == 0, !allSaved { await save() }
     }
 
     // MARK: Save
 
-    func save() async {
+    #if os(macOS)
+    private static let folderKey = "saveFolder"
+    private(set) var saveFolder = UserDefaults.standard.string(forKey: folderKey).map { URL(fileURLWithPath: $0, isDirectory: true) }
+        ?? URL.picturesDirectory.appendingPathComponent("Photo Optimizer", isDirectory: true)
+    private(set) var savedFiles: [URL] = []
+
+    func setSaveFolder(_ url: URL) {
+        saveFolder = url
+        UserDefaults.standard.set(url.path, forKey: Self.folderKey)
+    }
+
+    /// Copies new results into the save folder, or all results into another folder.
+    func save(to other: URL? = nil) async {
+        guard !isSaving else { return }
+        isSaving = true
+        defer { isSaving = false }
+        let folder = other ?? saveFolder
+        var failed = 0, saved: [URL] = []
+        for photo in photos where other != nil || !photo.isSaved {
+            guard let result = photo.result else { continue }
+            let copy = await Task.detached { try? Workspace.export(result.url, to: folder) }.value
+            guard let copy else { failed += 1; continue }
+            saved.append(copy)
+            if let i = photos.firstIndex(where: { $0.id == photo.id && $0.result == result }) { photos[i].isSaved = true }
+        }
+        if !saved.isEmpty { savedFiles = saved }
+        if failed > 0 { message = String(localized: "\(failed) files could not be saved.") }
+    }
+    #else
+    func save() async { await saveToPhotos() }
+    #endif
+
+    /// `all` also adds files that were already saved somewhere.
+    func saveToPhotos(all: Bool = false) async {
         guard !isSaving else { return }
         isSaving = true
         defer { isSaving = false }
@@ -262,7 +350,7 @@ final class Library {
             return
         }
         var failed = 0
-        for photo in photos where !photo.isSaved {
+        for photo in photos where all || !photo.isSaved {
             guard let result = photo.result else { continue }
             let type: PHAssetResourceType = photo.kind == .video ? .video : .photo
             do {
