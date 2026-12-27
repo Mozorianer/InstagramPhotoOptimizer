@@ -1,104 +1,64 @@
-name: iOS
+name: iOS check
 
+# Only by hand: Actions > iOS check > Run workflow. The TestFlight workflow compiles the app on its own.
 on:
-  push:
-    branches: [main]
-    paths: ["ios/**", "!ios/**.md", "!ios/Config/testflight-release.txt"]
   workflow_dispatch:
+  push:
+    branches: ["claude/friendly-faraday-vwakfi"]
+    paths: [".github/workflows/ios.yml"]
 
 permissions:
   contents: read
 
-defaults:
-  run:
-    working-directory: ios
+concurrency:
+  group: ios-check-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
-  ipa:
-    # Intel, because GitHub often has no free Apple silicon runner.
-    runs-on: macos-26-intel
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@v4
-      - name: Build unsigned IPA
-        run: ./build-ipa.sh
-      - uses: actions/upload-artifact@v4
-        with:
-          name: PhotoOptimizer-unsigned-ipa
-          path: ios/build/PhotoOptimizer-unsigned.ipa
-          if-no-files-found: error
-
-  # Image pipeline, natively on macOS: every platform, format and setting.
-  test:
-    name: test (${{ matrix.name }})
-    runs-on: macos-26-intel
-    timeout-minutes: 15
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - { name: platforms, args: "--filter testEveryCombination" }
-          - { name: instagram, args: "--filter testInstagramEveryFormat" }
-          - { name: other, args: "--skip testEveryCombination --skip testInstagramEveryFormat" }
-    steps:
-      - uses: actions/checkout@v4
-      - run: swift build --build-tests
-      - run: swift test --skip-build ${{ matrix.args }}
-
-  # UI state and screenshots in the simulator.
-  # iOS 18, because the iOS 26 simulator does not finish booting on Intel runners.
-  simulator:
+  check:
+    # iOS 18 simulator: the iOS 26 simulator does not finish booting on Intel runners.
     runs-on: macos-15-intel
     timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: ios
     steps:
       - uses: actions/checkout@v4
-      - name: Pick a simulator
+      - name: Test
+        timeout-minutes: 8
+        run: DEVELOPER_DIR=/Applications/Xcode_26.3.app swift test 2>&1 | grep --line-buffered -vE "^\\[|Compiling|started\\.$"
+        shell: bash -eo pipefail {0}
+      - name: Build for the simulator
+        if: always()
         run: |
-          xcodebuild -version
-          UDID=$(xcrun simctl list devices available -j | python3 -c '
-          import json, re, sys
-          d = json.load(sys.stdin)["devices"]
-          v = lambda k: [int(x) for x in re.findall(r"\d+", k)]
-          c = [(v(k), x["name"], x["udid"]) for k, l in d.items() if "iOS" in k for x in l if re.fullmatch(r"iPhone \d+ Pro", x["name"])]
-          b = max(c); print(b[2]); print(b, file=sys.stderr)')
-          echo "UDID=$UDID" >> "$GITHUB_ENV"
-          time xcrun simctl bootstatus "$UDID" -b | tail -3
-      - name: Build
-        run: |
-          time xcodebuild build-for-testing -quiet -project PhotoOptimizer.xcodeproj -scheme PhotoOptimizer \
-            -destination "id=$UDID" -derivedDataPath build/dd CODE_SIGNING_ALLOWED=NO
+          xcodebuild build -quiet -project PhotoOptimizer.xcodeproj -scheme PhotoOptimizer -configuration Debug \
+            -destination "generic/platform=iOS Simulator" -derivedDataPath build/dd ARCHS=x86_64 CODE_SIGNING_ALLOWED=NO
       - name: Screenshots
-        timeout-minutes: 6
+        if: always()
+        timeout-minutes: 7
         run: |
-          APP=build/dd/Build/Products/Debug-iphonesimulator/PhotoOptimizer.app
+          UDID=$(xcrun simctl list devices available | grep -E "iPhone 16 Pro \\(" | head -1 | grep -oE "[0-9A-F-]{36}")
+          xcrun simctl boot "$UDID"
           mkdir -p build/shots build/demo
           for f in /System/Library/Desktop\ Pictures/*.heic; do
             sips -s format jpeg -Z 3000 "$f" --out "build/demo/$(basename "$f" .heic).jpg" >/dev/null || true
-            [ "$(ls build/demo | wc -l)" -ge 3 ] && break
+            [ "$(ls build/demo | wc -l)" -ge 2 ] && break
           done
-          sips -r 90 "build/demo/$(ls build/demo | head -1)" --out build/demo/portrait.jpg >/dev/null || true
-          ls -la build/demo
-          xcrun simctl install "$UDID" "$APP"
-          shot() { # name, screen, demo folder, extra launch arguments
+          cp PhotoOptimizerTests/Fixtures/wide.mov build/demo/zz.mov
+          xcrun simctl install "$UDID" build/dd/Build/Products/Debug-iphonesimulator/PhotoOptimizer.app
+          shot() { # name, screen, demo folder, seconds
             xcrun simctl terminate "$UDID" dev.hoeft.photooptimizer 2>/dev/null || true
             SIMCTL_CHILD_DEMO_SCREEN="$2" SIMCTL_CHILD_DEMO_DIR="$3" xcrun simctl launch "$UDID" \
               dev.hoeft.photooptimizer -AppleLanguages "(de)" -AppleLocale de_DE
-            sleep 9; xcrun simctl io "$UDID" screenshot "build/shots/$1.png"
+            sleep "$4"; xcrun simctl io "$UDID" screenshot "build/shots/$1.png"
           }
-          shot 1-start "" ""
-          shot 2-grid "" "$PWD/build/demo"
-          shot 3-photo photo "$PWD/build/demo"
-          shot 4-settings settings ""
-          xcrun simctl ui "$UDID" appearance dark
-          shot 5-grid-dark "" "$PWD/build/demo"
+          shot 1-start "" "" 8
+          shot 2-grid "" "$PWD/build/demo" 40
+          shot 3-photo photo "$PWD/build/demo" 25
+          shot 4-video video "$PWD/build/demo" 50
+          shot 5-settings settings "" 8
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: screenshots
           path: ios/build/shots
-      - name: Test
-        timeout-minutes: 6
-        run: |
-          xcodebuild test-without-building -project PhotoOptimizer.xcodeproj -scheme PhotoOptimizer \
-            -destination "id=$UDID" -derivedDataPath build/dd -parallel-testing-enabled NO \
-            -only-testing:PhotoOptimizerTests/LibraryTests

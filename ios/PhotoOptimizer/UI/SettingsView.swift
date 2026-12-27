@@ -11,7 +11,7 @@ struct SettingsView: View {
                 Section {
                     Toggle("Save automatically", isOn: $library.settings.autoSave)
                 } footer: {
-                    Text("Optimized photos go straight to your photo library. Originals are never changed.")
+                    Text("Finished files go straight to your photo library. Originals are never changed.")
                 }
                 Section {
                     Toggle("Smaller files", isOn: $library.settings.compact)
@@ -20,7 +20,7 @@ struct SettingsView: View {
                 } header: {
                     Text("Quality")
                 } footer: {
-                    Text("Best quality is the default. Smaller files limits each photo to 1.6 MB. HDR makes files larger, and apps without HDR support show the normal version.")
+                    Text("Best quality is the default. Smaller files limits photos to 1.6 MB and halves the data rate of videos. HDR applies to photos; videos are always converted to standard range so that colors look right everywhere.")
                 }
                 Section {
                     Toggle("Keep camera and date", isOn: $library.settings.keepCameraInfo)
@@ -28,7 +28,7 @@ struct SettingsView: View {
                 } header: {
                     Text("Privacy")
                 } footer: {
-                    Text("The location is removed unless you turn this on. All photos stay on your iPhone.")
+                    Text("The location is removed unless you turn this on. Everything stays on your iPhone.")
                 }
             }
             .navigationTitle("Settings")

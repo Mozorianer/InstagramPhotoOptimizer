@@ -101,16 +101,6 @@
         }
       }
     },
-    "Remove all photos?": {
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Alle Fotos entfernen?"
-          }
-        }
-      }
-    },
     "Remove all": {
       "localizations": {
         "de": {
@@ -151,26 +141,6 @@
         }
       }
     },
-    "Choose an app above, then pick your photos. They are optimized right away, entirely on your iPhone.": {
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Wähle oben die App und dann deine Fotos. Sie werden sofort optimiert, komplett auf deinem iPhone."
-          }
-        }
-      }
-    },
-    "Choose photos": {
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Fotos auswählen"
-          }
-        }
-      }
-    },
     "Rotate": {
       "localizations": {
         "de": {
@@ -191,32 +161,12 @@
         }
       }
     },
-    "Loading photos": {
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Fotos werden geladen"
-          }
-        }
-      }
-    },
     "Settings": {
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
             "value": "Einstellungen"
-          }
-        }
-      }
-    },
-    "Add photos": {
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Fotos hinzufügen"
           }
         }
       }
@@ -277,16 +227,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Ansicht"
-          }
-        }
-      }
-    },
-    "Result": {
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ergebnis"
           }
         }
       }
@@ -381,16 +321,6 @@
         }
       }
     },
-    "Optimized photos go straight to your photo library. Originals are never changed.": {
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Optimierte Fotos landen direkt in deiner Mediathek. Originale werden nie verändert."
-          }
-        }
-      }
-    },
     "Smaller files": {
       "localizations": {
         "de": {
@@ -431,16 +361,6 @@
         }
       }
     },
-    "Best quality is the default. Smaller files limits each photo to 1.6 MB. HDR makes files larger, and apps without HDR support show the normal version.": {
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Standard ist die beste Qualität. „Kleinere Dateien“ begrenzt jedes Foto auf 1,6 MB. HDR macht Dateien größer; Apps ohne HDR zeigen die normale Version."
-          }
-        }
-      }
-    },
     "Keep camera and date": {
       "localizations": {
         "de": {
@@ -467,16 +387,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Datenschutz"
-          }
-        }
-      }
-    },
-    "The location is removed unless you turn this on. All photos stay on your iPhone.": {
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Der Standort wird entfernt, solange du das nicht einschaltest. Alle Fotos bleiben auf deinem iPhone."
           }
         }
       }
@@ -531,135 +441,255 @@
         }
       }
     },
-    "Save %lld photos": {
-      "localizations": {
-        "en": {
-          "variations": {
-            "plural": {
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "Save photo"
-                }
-              },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "Save %lld photos"
-                }
-              }
-            }
-          }
-        },
-        "de": {
-          "variations": {
-            "plural": {
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "Foto sichern"
-                }
-              },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld Fotos sichern"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "%lld photos could not be loaded.": {
-      "localizations": {
-        "en": {
-          "variations": {
-            "plural": {
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "One photo could not be loaded."
-                }
-              },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld photos could not be loaded."
-                }
-              }
-            }
-          }
-        },
-        "de": {
-          "variations": {
-            "plural": {
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "Ein Foto konnte nicht geladen werden."
-                }
-              },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld Fotos konnten nicht geladen werden."
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "%lld photos could not be saved.": {
-      "localizations": {
-        "en": {
-          "variations": {
-            "plural": {
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "One photo could not be saved."
-                }
-              },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld photos could not be saved."
-                }
-              }
-            }
-          }
-        },
-        "de": {
-          "variations": {
-            "plural": {
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "Ein Foto konnte nicht gesichert werden."
-                }
-              },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld Fotos konnten nicht gesichert werden."
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "Photo Optimizer": {
       "shouldTranslate": false
     },
-    "%@ · JPEG quality %lld %%": {
+    "Remove everything?": {
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ · JPEG-Qualität %lld %%"
+            "value": "Alles entfernen?"
+          }
+        }
+      }
+    },
+    "Choose an app above, then pick your photos and videos. They are optimized right away, entirely on your iPhone.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wähle oben die App und dann deine Fotos und Videos. Sie werden sofort optimiert, komplett auf deinem iPhone."
+          }
+        }
+      }
+    },
+    "Choose photos and videos": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fotos und Videos auswählen"
+          }
+        }
+      }
+    },
+    "Loading": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wird geladen"
+          }
+        }
+      }
+    },
+    "Add": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hinzufügen"
+          }
+        }
+      }
+    },
+    "Save %lld": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld sichern"
+          }
+        }
+      }
+    },
+    "Compare": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vergleich"
+          }
+        }
+      }
+    },
+    "Play": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abspielen"
+          }
+        }
+      }
+    },
+    "Video": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Video"
+          }
+        }
+      }
+    },
+    "Optimized": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Optimiert"
+          }
+        }
+      }
+    },
+    "Compare slider": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vergleichsregler"
+          }
+        }
+      }
+    },
+    "Position in the video": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Position im Video"
+          }
+        }
+      }
+    },
+    "Already ideal, taken over without quality loss.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Schon ideal, ohne Qualitätsverlust übernommen."
+          }
+        }
+      }
+    },
+    "Hold to see the original. Pinch to zoom.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gedrückt halten zeigt das Original. Zoomen mit zwei Fingern."
+          }
+        }
+      }
+    },
+    "Best quality is the default. Smaller files limits photos to 1.6 MB and halves the data rate of videos. HDR applies to photos; videos are always converted to standard range so that colors look right everywhere.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Standard ist die beste Qualität. „Kleinere Dateien“ begrenzt Fotos auf 1,6 MB und halbiert die Datenrate von Videos. HDR gilt für Fotos; Videos werden immer in den normalen Farbumfang umgewandelt, damit die Farben überall stimmen."
+          }
+        }
+      }
+    },
+    "Finished files go straight to your photo library. Originals are never changed.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fertige Dateien landen direkt in deiner Mediathek. Originale werden nie verändert."
+          }
+        }
+      }
+    },
+    "The location is removed unless you turn this on. Everything stays on your iPhone.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Der Standort wird entfernt, solange du das nicht einschaltest. Alles bleibt auf deinem iPhone."
+          }
+        }
+      }
+    },
+    "%lld files could not be loaded.": {
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "One file could not be loaded."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld files could not be loaded."
+                }
+              }
+            }
+          }
+        },
+        "de": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Eine Datei konnte nicht geladen werden."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld Dateien konnten nicht geladen werden."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld files could not be saved.": {
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "One file could not be saved."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld files could not be saved."
+                }
+              }
+            }
+          }
+        },
+        "de": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Eine Datei konnte nicht gesichert werden."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld Dateien konnten nicht gesichert werden."
+                }
+              }
+            }
           }
         }
       }

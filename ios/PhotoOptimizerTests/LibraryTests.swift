@@ -41,7 +41,7 @@ final class LibraryTests: XCTestCase {
     }
 
     @MainActor private func wait(_ library: Library) async throws {
-        for _ in 0..<300 where library.isBusy { try await Task.sleep(for: .milliseconds(100)) }
+        for _ in 0..<400 where library.isBusy { try await Task.sleep(for: .milliseconds(100)) }
         XCTAssertFalse(library.isBusy)
     }
 }

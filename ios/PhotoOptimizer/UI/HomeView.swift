@@ -22,7 +22,7 @@ struct HomeView: View {
             .navigationTitle("Photo Optimizer")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { toolbar }
-            .photosPicker(isPresented: $isPicking, selection: $picked, matching: .images, preferredItemEncoding: .current)
+            .photosPicker(isPresented: $isPicking, selection: $picked, matching: .any(of: [.images, .videos]), preferredItemEncoding: .current)
             .onChange(of: picked) { _, items in
                 guard !items.isEmpty else { return }
                 picked = []
@@ -30,7 +30,7 @@ struct HomeView: View {
             }
             .sheet(isPresented: $isShowingSettings) { SettingsView() }
             .sheet(item: $opened) { PhotoView(id: $0) }
-            .confirmationDialog("Remove all photos?", isPresented: $isConfirmingClear, titleVisibility: .visible) {
+            .confirmationDialog("Remove everything?", isPresented: $isConfirmingClear, titleVisibility: .visible) {
                 Button("Remove all", role: .destructive) { library.removeAll() }
             } message: {
                 Text("Your originals in Photos are not changed.")
@@ -49,6 +49,9 @@ struct HomeView: View {
             case "photo":
                 try? await Task.sleep(for: .seconds(2))
                 opened = library.photos.first?.id
+            case "video":
+                for _ in 0..<60 where library.isBusy || library.photos.isEmpty { try? await Task.sleep(for: .milliseconds(500)) }
+                opened = library.photos.first { $0.kind == .video }?.id
             default: break
             }
         }
@@ -64,12 +67,12 @@ struct HomeView: View {
                     .accessibilityHidden(true)
                 VStack(spacing: 8) {
                     Text("Ready to post in one step").font(.title2.bold())
-                    Text("Choose an app above, then pick your photos. They are optimized right away, entirely on your iPhone.")
+                    Text("Choose an app above, then pick your photos and videos. They are optimized right away, entirely on your iPhone.")
                         .foregroundStyle(.secondary)
                 }
                 .multilineTextAlignment(.center)
                 Button { isPicking = true } label: {
-                    Label("Choose photos", systemImage: "plus").font(.headline).frame(maxWidth: .infinity)
+                    Label("Choose photos and videos", systemImage: "plus").font(.headline).frame(maxWidth: .infinity)
                 }
                 .buttonStyle(.borderedProminent)
                 .controlSize(.large)
@@ -99,7 +102,7 @@ struct HomeView: View {
                 if library.importing > 0 {
                     RoundedRectangle(cornerRadius: 14).fill(.quaternary).frame(height: 180)
                         .overlay { ProgressView() }
-                        .accessibilityLabel("Loading photos")
+                        .accessibilityLabel("Loading")
                 }
             }
             .padding(16)
@@ -113,7 +116,7 @@ struct HomeView: View {
         if !library.photos.isEmpty {
             ToolbarItemGroup(placement: .topBarTrailing) {
                 Button { isConfirmingClear = true } label: { Label("Remove all", systemImage: "trash") }
-                Button { isPicking = true } label: { Label("Add photos", systemImage: "plus") }
+                Button { isPicking = true } label: { Label("Add", systemImage: "plus") }
             }
         }
     }
@@ -123,80 +126,103 @@ extension UUID: @retroactive Identifiable {
     public var id: UUID { self }
 }
 
-/// Step 1: where the photos go, and optionally in which shape.
+/// Everything about the target in one row: app, format and, only if needed, crop or border.
 private struct TargetBar: View {
     @Environment(Library.self) private var library
 
     var body: some View {
         @Bindable var library = library
-        VStack(spacing: 10) {
+        let settings = library.settings
+        HStack(spacing: 0) {
+            Menu {
+                Picker("App", selection: Binding(get: { settings.platform }, set: {
+                    var s = library.settings
+                    s.platform = $0
+                    s.normalize()
+                    library.settings = s
+                })) {
+                    ForEach(Platform.allCases) { Label($0.name, systemImage: $0.symbol).tag($0) }
+                }
+            } label: {
+                HStack(spacing: 6) {
+                    Image(systemName: settings.platform.symbol)
+                    Text(settings.platform.name).lineLimit(1)
+                    Image(systemName: "chevron.down").font(.caption2.bold())
+                }
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(.white)
+                .padding(.horizontal, 12)
+                .frame(height: 34)
+                .background(.tint, in: Capsule())
+                .frame(minHeight: 44)
+                .contentShape(Rectangle())
+            }
+            .fixedSize()
+            .padding(.leading, 16)
+            .accessibilityLabel("App")
+            .accessibilityValue(settings.platform.name)
+
             ScrollViewReader { proxy in
                 ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 8) {
-                        ForEach(Platform.allCases) { platform in
-                            Chip(selected: library.settings.platform == platform) {
-                                var s = library.settings
-                                s.platform = platform
-                                s.normalize()
-                                library.settings = s
-                            } label: {
-                                Label(platform.name, systemImage: platform.symbol)
-                            }
-                            .id(platform)
-                        }
-                    }
-                    .padding(.horizontal, 16)
-                }
-                .onAppear { proxy.scrollTo(library.settings.platform, anchor: .center) }
-            }
-            if library.settings.platform.formats.count > 1 {
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 8) {
-                        ForEach(library.settings.platform.formats) { format in
-                            Chip(selected: library.settings.format == format, small: true) {
+                    HStack(spacing: 6) {
+                        ForEach(settings.platform.formats) { format in
+                            FormatChip(format: format, selected: settings.format == format) {
                                 library.settings.format = format
-                            } label: { Label(format.label, systemImage: format.symbol) }
-                        }
-                        if library.needsFitChoice {
-                            Divider().frame(height: 20)
-                            Menu {
-                                Picker("Fit", selection: $library.settings.fit) {
-                                    ForEach(FitMode.allCases) { Text($0.label).tag($0) }
-                                }
-                            } label: {
-                                Label(library.settings.fit.label, systemImage: "crop").font(.subheadline).padding(.vertical, 8)
                             }
+                            .id(format)
                         }
                     }
-                    .padding(.horizontal, 16)
+                    .padding(.horizontal, 10)
                 }
+                .onAppear { proxy.scrollTo(settings.format, anchor: .center) }
+                .onChange(of: settings.platform) { proxy.scrollTo(library.settings.format, anchor: .center) }
+            }
+
+            if library.needsFitChoice {
+                Menu {
+                    Picker("Fit", selection: $library.settings.fit) {
+                        ForEach(FitMode.allCases) { Label($0.label, systemImage: $0.symbol).tag($0) }
+                    }
+                } label: {
+                    Image(systemName: settings.fit.symbol)
+                        .font(.subheadline.weight(.semibold))
+                        .frame(width: 34, height: 34)
+                        .background(.fill.tertiary, in: Circle())
+                        .frame(minWidth: 44, minHeight: 44)
+                        .contentShape(Rectangle())
+                }
+                .padding(.trailing, 11)
+                .accessibilityLabel("Fit")
+                .accessibilityValue(settings.fit.label)
             }
         }
-        .padding(.vertical, 10)
+        .padding(.bottom, 4)
         .background(.bar)
         .overlay(alignment: .bottom) { Divider() }
         .sensoryFeedback(.selection, trigger: library.settings)
     }
 }
 
-private struct Chip<Content: View>: View {
+private struct FormatChip: View {
+    let format: OutputFormat
     let selected: Bool
-    var small = false
     let action: () -> Void
-    @ViewBuilder let label: Content
 
     var body: some View {
         Button(action: action) {
-            label
-                .font(small ? .subheadline : .subheadline.weight(.semibold))
-                .lineLimit(1)
-                .fixedSize()
-                .padding(.horizontal, 14)
-                .frame(minHeight: small ? 36 : 44)
-                .foregroundStyle(selected ? AnyShapeStyle(small ? AnyShapeStyle(.tint) : AnyShapeStyle(.white)) : AnyShapeStyle(.primary))
-                .background(selected ? (small ? AnyShapeStyle(.tint.opacity(0.16)) : AnyShapeStyle(.tint)) : AnyShapeStyle(.fill.tertiary),
-                            in: Capsule())
-                .contentShape(Capsule())
+            HStack(spacing: 5) {
+                Image(systemName: format.symbol).imageScale(.small)
+                Text(format.label)
+            }
+            .font(.subheadline.weight(selected ? .semibold : .regular))
+            .lineLimit(1)
+            .fixedSize()
+            .padding(.horizontal, 11)
+            .frame(height: 34)
+            .foregroundStyle(selected ? AnyShapeStyle(.tint) : AnyShapeStyle(.primary))
+            .background(selected ? AnyShapeStyle(.tint.opacity(0.16)) : AnyShapeStyle(.fill.quaternary), in: Capsule())
+            .frame(minHeight: 44)
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(selected ? .isSelected : [])
@@ -219,10 +245,21 @@ private struct PhotoCell: View {
                 if photo.error != nil {
                     Image(systemName: "exclamationmark.triangle").font(.title).foregroundStyle(.orange)
                 } else if !photo.isDone {
-                    ProgressView()
+                    if photo.progress > 0 { ProgressView(value: photo.progress).padding(.horizontal, 28) } else { ProgressView() }
                 }
             }
             .frame(height: 190)
+            .overlay(alignment: .bottomTrailing) {
+                if photo.kind == .video {
+                    Label(Duration.seconds(photo.duration).formatted(.time(pattern: .minuteSecond)), systemImage: "video.fill")
+                        .font(.caption2.weight(.semibold))
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, 7)
+                        .padding(.vertical, 4)
+                        .background(.black.opacity(0.6), in: Capsule())
+                        .padding(10)
+                }
+            }
             .overlay(alignment: .topTrailing) {
                 if photo.isSaved {
                     Image(systemName: "checkmark.circle.fill")
@@ -260,7 +297,8 @@ private struct ActionBar: View {
         Group {
             if library.isBusy {
                 let total = library.photos.count + library.importing
-                ProgressView(value: Double(library.photos.count - library.pending), total: Double(max(total, 1))) {
+                ProgressView(value: Double(library.photos.count - library.pending) + library.photos.reduce(0) { $0 + ($1.isDone ? 0 : $1.progress) },
+                             total: Double(max(total, 1))) {
                     Text("\(done.count) of \(total) ready").font(.headline).monospacedDigit()
                 }
                 .frame(minHeight: 50)
@@ -271,7 +309,7 @@ private struct ActionBar: View {
                             if library.allSaved {
                                 Label("Saved", systemImage: "checkmark")
                             } else {
-                                Label("Save \(done.count) photos", systemImage: "square.and.arrow.down")
+                                Label("Save \(done.count)", systemImage: "square.and.arrow.down")
                             }
                         }
                         .font(.headline)

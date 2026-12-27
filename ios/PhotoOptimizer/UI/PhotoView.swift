@@ -1,15 +1,19 @@
+import AVKit
 import SwiftUI
 
-/// One photo: compare with the original, rotate, move the crop.
+/// One photo or video: compare with the original, rotate, move the crop.
 struct PhotoView: View {
     let id: Photo.ID
     @Environment(Library.self) private var library
     @Environment(\.dismiss) private var dismiss
 
-    private enum Tab: Hashable { case result, original, crop }
-    @State private var tab = Tab.result
+    private enum Tab: Hashable { case compare, crop, play }
+    @State private var tab = Tab.compare
     @State private var original: UIImage?
     @State private var result: UIImage?
+    /// Compared moment of a video, in seconds.
+    @State private var time = 0.0
+    @State private var player: AVPlayer?
 
     var body: some View {
         NavigationStack {
@@ -21,51 +25,56 @@ struct PhotoView: View {
         }
     }
 
+    private struct FrameRequest: Equatable {
+        let url: URL?
+        let time: Double
+    }
+
     private func content(_ photo: Photo) -> some View {
         let layout = photo.layout(library.settings)
+        let isVideo = photo.kind == .video
         // The crop tab disappears when the photo already has the right shape.
-        let shown = tab == .crop && !layout.isCropped ? Tab.result : tab
+        let shown = tab == .crop && !layout.isCropped ? Tab.compare : tab
         return VStack(spacing: 12) {
-            Picker("View", selection: Binding(get: { shown }, set: { tab = $0 })) {
-                Text("Result").tag(Tab.result)
-                Text("Original").tag(Tab.original)
-                if layout.isCropped { Text("Move crop").tag(Tab.crop) }
+            if layout.isCropped || isVideo {
+                Picker("View", selection: Binding(get: { shown }, set: { tab = $0 })) {
+                    Text("Compare").tag(Tab.compare)
+                    if isVideo { Text("Play").tag(Tab.play) }
+                    if layout.isCropped { Text("Move crop").tag(Tab.crop) }
+                }
+                .pickerStyle(.segmented)
             }
-            .pickerStyle(.segmented)
 
             ZStack {
                 switch shown {
-                case .result:
-                    if let result { ZoomView(image: result) }
-                    if photo.error != nil { ContentUnavailableView(photo.error ?? "", systemImage: "exclamationmark.triangle") }
-                    else if photo.result == nil { ProgressView().controlSize(.large) }
-                case .original:
-                    if let original { ZoomView(image: original) } else { ProgressView().controlSize(.large) }
+                case .compare:
+                    CompareView(original: original?.turned(photo.edit.turns), result: result, layout: layout, source: photo.turnedSize)
+                    if let error = photo.error {
+                        ContentUnavailableView(error, systemImage: "exclamationmark.triangle")
+                    } else if photo.result == nil {
+                        working(photo)
+                    }
                 case .crop:
                     if let original {
                         CropView(image: original.turned(photo.edit.turns), layout: layout, source: photo.turnedSize) { focus in
                             library.update(id) { $0.focus = focus }
                         }
                     } else { ProgressView().controlSize(.large) }
+                case .play:
+                    if photo.result != nil, let player { VideoPlayer(player: player) } else { working(photo) }
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .clipShape(RoundedRectangle(cornerRadius: 12))
 
-            details(photo, shown)
-            HStack {
-                Button { rotate(3) } label: { Label("Rotate left", systemImage: "rotate.left").frame(maxWidth: .infinity, minHeight: 28) }
-                Button { rotate(1) } label: { Label("Rotate right", systemImage: "rotate.right").frame(maxWidth: .infinity, minHeight: 28) }
-                ShareLink(items: [photo.result?.url].compactMap { $0 }) {
-                    Label("Share", systemImage: "square.and.arrow.up").frame(maxWidth: .infinity, minHeight: 28)
-                }
-                .disabled(photo.result == nil)
+            if isVideo, shown == .compare, photo.duration > 0.2 {
+                Slider(value: $time, in: 0...max(0.1, photo.duration - 0.1)) { Text("Position in the video") }
             }
-            .labelStyle(.iconOnly)
-            .buttonStyle(.bordered)
+            details(photo, shown)
+            actions(photo)
         }
         .padding(16)
-        .navigationTitle("Photo")
+        .navigationTitle(isVideo ? Text("Video") : Text("Photo"))
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .topBarLeading) {
@@ -73,27 +82,56 @@ struct PhotoView: View {
             }
             ToolbarItem(placement: .topBarTrailing) { Button("Done") { dismiss() }.fontWeight(.semibold) }
         }
-        .task(id: photo.source) {
-            let url = photo.source
-            original = await Task.detached { Thumbnail.make(url, maxPixel: 2400).map { UIImage(cgImage: $0) } }.value
+        .task(id: FrameRequest(url: photo.source, time: time)) { await load(photo.source, isVideo) { original = $0 } }
+        .task(id: FrameRequest(url: photo.result?.url, time: time)) {
+            // The old picture stays until the new one is ready, so the zoom is kept.
+            if let url = photo.result?.url { await load(url, isVideo) { result = $0 } }
         }
-        .task(id: photo.result?.url) {
-            guard let url = photo.result?.url else { return }
-            result = await Task.detached { Thumbnail.make(url, maxPixel: 4096).map { UIImage(cgImage: $0) } }.value
+        .onChange(of: photo.result?.url, initial: true) { _, url in
+            player?.pause()
+            player = isVideo ? url.map { AVPlayer(url: $0) } : nil
         }
+        .onChange(of: tab) { player?.pause() }
+        .onDisappear { player?.pause() }
+    }
+
+    private func load(_ url: URL, _ isVideo: Bool, _ show: (UIImage) -> Void) async {
+        let seconds = time
+        if isVideo {
+            // Wait until the slider rests for a moment.
+            try? await Task.sleep(for: .milliseconds(60))
+            guard !Task.isCancelled else { return }
+        }
+        let image = isVideo
+            ? await VideoInfo.frame(of: url, at: seconds, maxPixel: 4096)
+            : await Task.detached { Thumbnail.make(url, maxPixel: 4096) }.value
+        guard !Task.isCancelled, let image else { return }
+        show(UIImage(cgImage: image))
+    }
+
+    @ViewBuilder private func working(_ photo: Photo) -> some View {
+        Group {
+            if photo.kind == .video, photo.progress > 0 {
+                ProgressView(value: photo.progress) { Text("Optimizing …") }.frame(width: 180)
+            } else { ProgressView().controlSize(.large) }
+        }
+        .padding(20)
+        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 14))
     }
 
     @ViewBuilder private func details(_ photo: Photo, _ tab: Tab) -> some View {
-        Group {
-            switch tab {
-            case .crop: Text("Drag the photo to choose the visible part.")
-            case .original:
-                Text(verbatim: "\(Int(photo.sourceSize.width)) × \(Int(photo.sourceSize.height)) · \(photo.sourceBytes.formatted(.byteCount(style: .file)))")
-            case .result:
-                if let r = photo.result {
-                    let size = "\(r.width) × \(r.height) · \(r.bytes.formatted(.byteCount(style: .file)))\(r.isHDR ? " · HDR" : "")"
-                    Text("\(size) · JPEG quality \(Int((r.quality * 100).rounded())) %")
-                } else { Text("Optimizing …") }
+        VStack(spacing: 4) {
+            if tab == .crop {
+                Text("Drag the photo to choose the visible part.")
+            } else {
+                Text(verbatim: summary(photo)).foregroundStyle(.primary)
+                if let r = photo.result, tab == .compare {
+                    if r.isCopy {
+                        Text("Already ideal, taken over without quality loss.")
+                    } else {
+                        Text("Hold to see the original. Pinch to zoom.")
+                    }
+                }
             }
         }
         .font(.footnote)
@@ -102,7 +140,29 @@ struct PhotoView: View {
         .multilineTextAlignment(.center)
     }
 
+    private func summary(_ photo: Photo) -> String {
+        func line(_ w: Int, _ h: Int, _ bytes: Int) -> String { "\(w) × \(h) · \(bytes.formatted(.byteCount(style: .file)))" }
+        let before = line(Int(photo.sourceSize.width), Int(photo.sourceSize.height), photo.sourceBytes)
+        guard let r = photo.result else { return before }
+        return "\(before)  →  \(line(r.width, r.height, r.bytes))\(r.isHDR ? " · HDR" : "")"
+    }
+
+    private func actions(_ photo: Photo) -> some View {
+        HStack {
+            Button { rotate(3) } label: { Label("Rotate left", systemImage: "rotate.left").frame(maxWidth: .infinity, minHeight: 28) }
+            Button { rotate(1) } label: { Label("Rotate right", systemImage: "rotate.right").frame(maxWidth: .infinity, minHeight: 28) }
+            ShareLink(items: [photo.result?.url].compactMap { $0 }) {
+                Label("Share", systemImage: "square.and.arrow.up").frame(maxWidth: .infinity, minHeight: 28)
+            }
+            .disabled(photo.result == nil)
+        }
+        .labelStyle(.iconOnly)
+        .buttonStyle(.bordered)
+    }
+
     private func rotate(_ turns: Int) {
+        // The old result no longer matches the rotated original.
+        result = nil
         library.update(id) {
             $0.turns = ($0.turns + turns) % 4
             $0.focus = CGPoint(x: 0.5, y: 0.5)
@@ -146,48 +206,6 @@ private struct CropView: View {
     private func position(scale: CGFloat, full: CGSize, window: CGSize, drag: CGSize) -> CGPoint {
         CGPoint(x: min(max(0, layout.crop.minX * scale - drag.width), max(0, full.width - window.width)),
                 y: min(max(0, layout.crop.minY * scale - drag.height), max(0, full.height - window.height)))
-    }
-}
-
-/// Pinch or double-tap to check details.
-private struct ZoomView: UIViewRepresentable {
-    let image: UIImage
-
-    func makeCoordinator() -> Coordinator { Coordinator() }
-
-    func makeUIView(context: Context) -> UIScrollView {
-        let scroll = UIScrollView()
-        scroll.maximumZoomScale = 6
-        scroll.delegate = context.coordinator
-        scroll.showsVerticalScrollIndicator = false
-        scroll.showsHorizontalScrollIndicator = false
-        let view = context.coordinator.view
-        view.contentMode = .scaleAspectFit
-        view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
-        scroll.addSubview(view)
-        let tap = UITapGestureRecognizer(target: context.coordinator, action: #selector(Coordinator.toggle(_:)))
-        tap.numberOfTapsRequired = 2
-        scroll.addGestureRecognizer(tap)
-        return scroll
-    }
-
-    func updateUIView(_ scroll: UIScrollView, context: Context) {
-        guard context.coordinator.view.image !== image else { return }
-        context.coordinator.view.image = image
-        scroll.setZoomScale(1, animated: false)
-    }
-
-    final class Coordinator: NSObject, UIScrollViewDelegate {
-        let view = UIImageView()
-
-        func viewForZooming(in scrollView: UIScrollView) -> UIView? { view }
-
-        @objc func toggle(_ tap: UITapGestureRecognizer) {
-            guard let scroll = tap.view as? UIScrollView else { return }
-            if scroll.zoomScale > 1 { return scroll.setZoomScale(1, animated: true) }
-            let p = tap.location(in: view), w = scroll.bounds.width / 3, h = scroll.bounds.height / 3
-            scroll.zoom(to: CGRect(x: p.x - w / 2, y: p.y - h / 2, width: w, height: h), animated: true)
-        }
     }
 }
 

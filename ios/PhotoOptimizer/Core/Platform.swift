@@ -1,6 +1,8 @@
 import CoreGraphics
 import Foundation
 
+enum MediaKind: Sendable { case photo, video }
+
 /// Upload targets. Limits are documented with sources in ios/README.md.
 enum Platform: String, CaseIterable, Codable, Identifiable, Sendable {
     case instagram, threads, facebook, x, tiktok, linkedin, pinterest, snapchat, whatsapp, bluesky, original
@@ -53,6 +55,27 @@ enum Platform: String, CaseIterable, Codable, Identifiable, Sendable {
         case .whatsapp: Limits(maxWidth: 4096, maxHeight: 4096, maxBytes: 16_000_000)
         case .bluesky: Limits(maxWidth: 4000, maxHeight: 4000, maxBytes: 2_000_000)
         case .original: Limits()
+        }
+    }
+
+    /// Video byte limits. All platforms get at most 1080p; only `.original` keeps larger sizes.
+    var maxVideoBytes: Int? {
+        switch self {
+        case .instagram, .bluesky: 300_000_000
+        case .x: 512_000_000
+        case .tiktok: 280_000_000
+        case .whatsapp: 100_000_000
+        case .snapchat: 500_000_000
+        case .threads, .facebook, .linkedin, .pinterest: 1_000_000_000
+        case .original: nil
+        }
+    }
+
+    /// Meta, TikTok and WhatsApp take HEVC as it is; the others document H.264 only.
+    var acceptsHEVC: Bool {
+        switch self {
+        case .instagram, .threads, .facebook, .tiktok, .whatsapp, .original: true
+        default: false
         }
     }
 
@@ -160,6 +183,15 @@ enum FitMode: String, CaseIterable, Codable, Identifiable, Sendable {
         case .white: String(localized: "White border")
         case .black: String(localized: "Black border")
         case .blur: String(localized: "Blurred border")
+        }
+    }
+
+    var symbol: String {
+        switch self {
+        case .crop: "crop"
+        case .white: "square.inset.filled"
+        case .black: "square.dashed.inset.filled"
+        case .blur: "drop.halffull"
         }
     }
 }

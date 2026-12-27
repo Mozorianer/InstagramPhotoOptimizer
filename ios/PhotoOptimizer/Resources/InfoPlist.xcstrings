@@ -8,13 +8,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Used to save your optimized photos."
+            "value": "Used to save your optimized photos and videos."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Wird verwendet, um deine optimierten Fotos zu sichern."
+            "value": "Wird verwendet, um deine optimierten Fotos und Videos zu sichern."
           }
         }
       }

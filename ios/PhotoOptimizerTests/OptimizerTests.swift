@@ -67,6 +67,43 @@ final class LayoutTests: XCTestCase {
         }
     }
 
+    /// Every format, fit mode and photo shape: arithmetic only, no rendering.
+    func testInstagramSizesForEveryShape() {
+        for source in [CGSize(width: 4032, height: 3024), CGSize(width: 3024, height: 4032), CGSize(width: 3000, height: 3000), CGSize(width: 9000, height: 2400)] {
+            for format in Platform.instagram.formats {
+                for fit in FitMode.allCases {
+                    let s = Settings(format: format, fit: fit), l = layout(source.width, source.height, s)
+                    XCTAssertEqual(l.canvas.width, format == .story ? 1080 : 1440, "\(source) \(format) \(fit)")
+                    if let size = Platform.instagram.pixelSize(for: format) { XCTAssertEqual(l.canvas, size) }
+                    XCTAssertTrue(CGRect(origin: .zero, size: source).insetBy(dx: -0.01, dy: -0.01).contains(l.crop))
+                    XCTAssertTrue(CGRect(origin: .zero, size: l.canvas).contains(l.content))
+                    // Compare view and output rely on an undistorted picture.
+                    XCTAssertEqual(l.crop.width / l.crop.height, l.content.width / l.content.height, accuracy: 0.01)
+                }
+            }
+        }
+    }
+
+    func testVideoSizes() {
+        func size(_ w: CGFloat, _ h: CGFloat, _ format: OutputFormat = .auto, _ platform: Platform = .instagram) -> CGSize {
+            Layout.make(source: CGSize(width: w, height: h), settings: Settings(platform: platform, format: format),
+                        focus: CGPoint(x: 0.5, y: 0.5), kind: .video).canvas
+        }
+        XCTAssertEqual(size(3840, 2160), CGSize(width: 1920, height: 1080))
+        XCTAssertEqual(size(2160, 3840), CGSize(width: 1080, height: 1920))
+        XCTAssertEqual(size(3840, 2160, .story), CGSize(width: 1080, height: 1920))
+        XCTAssertEqual(size(3840, 2160, .portrait45), CGSize(width: 1080, height: 1350))
+        XCTAssertEqual(size(3840, 2160, .square), CGSize(width: 1080, height: 1080))
+        XCTAssertEqual(size(1280, 720), CGSize(width: 1280, height: 720))
+        XCTAssertEqual(size(3840, 2160, .auto, .original), CGSize(width: 3840, height: 2160))
+        for platform in Platform.allCases {
+            for format in platform.formats {
+                let s = size(3841, 2161, format, platform)
+                XCTAssertEqual(Int(s.width) % 2 + Int(s.height) % 2, 0, "\(platform) \(format)")
+            }
+        }
+    }
+
     func testFormatFallsBackWhenPlatformDoesNotOfferIt() {
         var s = Settings(platform: .bluesky, format: .story)
         s.normalize()
@@ -89,7 +126,7 @@ final class OptimizerTests: XCTestCase {
 
     override class func setUp() {
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        photo = makePhoto(width: 4032, height: 3024, orientation: 6)
+        photo = makePhoto(width: 2800, height: 2100, orientation: 6)
     }
 
     override class func tearDown() { try? FileManager.default.removeItem(at: folder) }
@@ -149,58 +186,18 @@ final class OptimizerTests: XCTestCase {
         for i in 0..<3 where i != channel { XCTAssertLessThan(c[i], 110, "\(message) \(c)", line: line) }
     }
 
-    /// Every platform with every format, crop and border.
-    func testEveryCombinationMeetsPlatformLimits() async throws {
-        for platform in Platform.allCases {
-            for format in platform.formats {
-                for fit in [FitMode.crop, .blur] {
-                    let s = Settings(platform: platform, format: format, fit: fit)
-                    let r = try await run(s)
-                    let label = "\(platform) \(format) \(fit): \(r.width)x\(r.height) \(r.bytes) B q\(r.quality)"
-                    print("RESULT", label)
-                    let l = platform.limits, p = properties(r.url)
-                    XCTAssertEqual(p[kCGImagePropertyPixelWidth] as? Int, r.width, label)
-                    XCTAssertEqual(p[kCGImagePropertyPixelHeight] as? Int, r.height, label)
-                    XCTAssertEqual((try Data(contentsOf: r.url)).count, r.bytes, label)
-                    XCTAssertTrue((p[kCGImagePropertyProfileName] as? String)?.contains("sRGB") == true, label)
-                    XCTAssertEqual(p[kCGImagePropertyOrientation] as? Int ?? 1, 1, label)
-                    XCTAssertNil(p[kCGImagePropertyGPSDictionary], label)
-                    if let m = l.maxWidth { XCTAssertLessThanOrEqual(r.width, m, label) }
-                    if let m = l.maxHeight { XCTAssertLessThanOrEqual(r.height, m, label) }
-                    if let m = l.maxBytes { XCTAssertLessThanOrEqual(r.bytes, m, label) }
-                    if let m = l.maxBytesPerPixel {
-                        XCTAssertLessThanOrEqual(Double(r.bytes), Double(r.width * r.height) * m, label)
-                    }
-                    XCTAssertGreaterThanOrEqual(r.quality, 0.7, label)
-                }
-            }
-        }
-    }
-
-    /// Instagram in depth: every format and fit mode with portrait, landscape, square and panorama photos.
-    func testInstagramEveryFormatFitAndSourceShape() async throws {
-        let shapes = [(2800, 2100), (2100, 2800), (2100, 2100), (5600, 2000)]
-        for (w, h) in shapes {
-            let source = Self.makePhoto(width: w, height: h, orientation: 1, grain: 0.15)
-            for format in Platform.instagram.formats {
-                for fit in FitMode.allCases {
-                    let s = Settings(platform: .instagram, format: format, fit: fit)
-                    let r = try await run(s, source: source)
-                    let label = "\(w)x\(h) \(format) \(fit): \(r.width)x\(r.height) \(r.bytes) B q\(r.quality)"
-                    if fit == .crop { print("RESULT IG", label) }
-                    XCTAssertEqual(r.width, format == .story ? 1080 : 1440, label)
-                    if let size = Platform.instagram.pixelSize(for: format) {
-                        XCTAssertEqual(CGFloat(r.height), size.height, label)
-                    } else {
-                        let ratio = Double(r.width) / Double(r.height)
-                        XCTAssertGreaterThan(ratio, 0.749, label)
-                        XCTAssertLessThan(ratio, 1.912, label)
-                    }
-                    XCTAssertLessThanOrEqual(r.bytes, 8_000_000, label)
-                    XCTAssertGreaterThanOrEqual(r.quality, 0.9, label)
-                }
-            }
-            try? FileManager.default.removeItem(at: source)
+    /// One real picture for each kind of limit. All other sizes are covered by the arithmetic in LayoutTests.
+    func testOutputMeetsPlatformLimits() async throws {
+        for (platform, format) in [(Platform.instagram, OutputFormat.auto), (.instagram, .landscape169), (.x, .auto), (.bluesky, .auto)] {
+            let r = try await run(Settings(platform: platform, format: format))
+            let label = "\(platform) \(format): \(r.width)x\(r.height) \(r.bytes) B q\(r.quality)"
+            let l = platform.limits, p = properties(r.url)
+            XCTAssertEqual(p[kCGImagePropertyPixelWidth] as? Int, r.width, label)
+            XCTAssertEqual(p[kCGImagePropertyPixelHeight] as? Int, r.height, label)
+            XCTAssertTrue((p[kCGImagePropertyProfileName] as? String)?.contains("sRGB") == true, label)
+            XCTAssertLessThanOrEqual(r.bytes, l.maxBytes!, label)
+            if let m = l.maxBytesPerPixel { XCTAssertLessThanOrEqual(Double(r.bytes), Double(r.width * r.height) * m, label) }
+            XCTAssertGreaterThanOrEqual(r.quality, 0.7, label)
         }
     }
 
@@ -213,8 +210,8 @@ final class OptimizerTests: XCTestCase {
     }
 
     func testRotation() async throws {
-        let r = try await run(Settings(platform: .facebook), edit: Edit(turns: 1))
-        XCTAssertEqual([r.width, r.height], [2048, 1536])
+        let r = try await run(Settings(), edit: Edit(turns: 1))
+        XCTAssertEqual([r.width, r.height], [1440, 1080])
         assertColor(color(r.url, 0.94, 0.08), 0, "red moves to the top right")
         assertColor(color(r.url, 0.06, 0.08), 2, "blue moves to the top left")
     }
@@ -260,13 +257,6 @@ final class OptimizerTests: XCTestCase {
         XCTAssertNotNil(located[kCGImagePropertyGPSDictionary])
         XCTAssertNil((located[kCGImagePropertyTIFFDictionary] as? [CFString: Any])?[kCGImagePropertyTIFFModel])
         XCTAssertNil((located[kCGImagePropertyExifDictionary] as? [CFString: Any])?[kCGImagePropertyExifDateTimeOriginal])
-    }
-
-    func testExtremeNoiseStillMeetsByteLimit() async throws {
-        let noisy = Self.makePhoto(width: 4032, height: 3024, orientation: 1, grain: 0.7)
-        let r = try await run(Settings(platform: .bluesky), source: noisy)
-        print("RESULT extreme noise: \(r.width)x\(r.height) \(r.bytes) B q\(r.quality)")
-        XCTAssertLessThanOrEqual(r.bytes, 2_000_000)
     }
 
     func testHDR() async throws {

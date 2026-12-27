@@ -9,8 +9,11 @@ struct OptimizedPhoto: Equatable, Sendable {
     let width: Int
     let height: Int
     let bytes: Int
-    let quality: Double
-    let isHDR: Bool
+    /// JPEG quality; 1 for videos.
+    var quality = 1.0
+    var isHDR = false
+    /// The video already met all limits and was taken over without encoding it again.
+    var isCopy = false
 }
 
 enum OptimizerError: LocalizedError {
@@ -28,7 +31,7 @@ enum OptimizerError: LocalizedError {
 actor Optimizer {
     static let shared = Optimizer()
 
-    private let context = CIContext(options: [
+    let context = CIContext(options: [
         .workingColorSpace: CGColorSpace(name: CGColorSpace.extendedLinearSRGB)!,
         .workingFormat: CIFormat.RGBAh,
         .cacheIntermediates: false,
@@ -124,7 +127,7 @@ actor Optimizer {
 
     // MARK: Drawing
 
-    private static func compose(_ source: CIImage, layout: Layout, settings: Settings) -> CIImage {
+    static func compose(_ source: CIImage, layout: Layout, settings: Settings) -> CIImage {
         let canvas = CGRect(origin: .zero, size: layout.canvas)
         let height = source.extent.height
         // Layout uses a top-left origin, Core Image a bottom-left one.
@@ -175,7 +178,7 @@ actor Optimizer {
         return (filter.outputImage ?? part.transformed(by: CGAffineTransform(scaleX: sx, y: sy))).cropped(to: target)
     }
 
-    private static func turned(_ image: CIImage, _ turns: Int) -> CIImage {
+    static func turned(_ image: CIImage, _ turns: Int) -> CIImage {
         let orientation: CGImagePropertyOrientation = [.up, .right, .down, .left][((turns % 4) + 4) % 4]
         let result = image.oriented(orientation)
         return result.transformed(by: CGAffineTransform(translationX: -result.extent.minX, y: -result.extent.minY))

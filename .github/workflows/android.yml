@@ -1,8 +1,7 @@
 name: Android
 
+# Only by hand: Actions > Android > Run workflow.
 on:
-  push:
-    paths: ["app/**", "gradle/**", "*.gradle.kts", "gradle.properties", ".github/workflows/android.yml"]
   workflow_dispatch:
 
 permissions:
