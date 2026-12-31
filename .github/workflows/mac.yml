@@ -1,23 +1,29 @@
 name: Mac app
-
-# Only by hand: Actions > Mac app > Run workflow. The DMG is under "Artifacts" on the page of the run.
 on:
-  workflow_dispatch:
-
+  push:
+    branches: ["claude/friendly-faraday-vwakfi"]
 permissions:
   contents: read
-
 jobs:
-  dmg:
+  probe:
     runs-on: macos-26-intel
-    timeout-minutes: 20
+    timeout-minutes: 14
     defaults:
       run:
         working-directory: ios
     steps:
       - uses: actions/checkout@v4
-      - run: ./build-mac.sh
-      - uses: actions/upload-artifact@v4
-        with:
-          name: PhotoOptimizer-Mac
-          path: ios/build/PhotoOptimizer-Mac.dmg
+      - name: Probe
+        run: |
+          swift build --build-tests > build.log 2>&1 & B=$!
+          python3 -m venv /tmp/v && . /tmp/v/bin/activate && pip install -q numpy pillow scikit-image imageio-ffmpeg
+          mkdir -p /tmp/p; D=/tmp/p; F=$(python -c "import imageio_ffmpeg as i;print(i.get_ffmpeg_exe())")
+          python ci/probe/gen.py 6000 3376 $D/src.jpg; python ci/probe/gen.py 2048 1366 $D/small.jpg
+          clip() { "$F" -v error -y -loop 1 -framerate 30 -i $D/src.jpg -t 3 -vf "crop=3840:2160:x='t*240':y='600+t*60',$1" $2 -pix_fmt yuv420p -colorspace bt709 -color_primaries bt709 -color_trc bt709 $D/$3.mov; }
+          clip null "-c:v libx264 -preset veryfast -b:v 45M" v4k
+          clip scale=1920:1080 "-c:v libx264 -preset veryfast -b:v 40M -minrate 40M -maxrate 40M -bufsize 20M" v1080
+          clip "scale=1440:1080,setsar=4/3" "-c:v libx264 -preset veryfast -b:v 15M" vsar
+          clip null "-c:v libx265 -preset ultrafast -b:v 24M -tag:v hvc1" vhevc
+          wait $B || { grep error: build.log; exit 1; }
+          PROBE_DIR=$D swift test --skip-build --filter QualityProbe 2>&1 | grep -E "RESULT|error|passed|failed"
+          python ci/probe/measure.py $D
