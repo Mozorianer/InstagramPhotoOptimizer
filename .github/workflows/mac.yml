@@ -3,8 +3,6 @@ name: Mac app
 # Only by hand: Actions > Mac app > Run workflow. The DMG is under "Artifacts" on the page of the run.
 on:
   workflow_dispatch:
-  push:
-    branches: ["claude/friendly-faraday-vwakfi"]
 
 permissions:
   contents: read
@@ -23,17 +21,3 @@ jobs:
         with:
           name: PhotoOptimizer-Mac
           path: ios/build/PhotoOptimizer-Mac.dmg
-  verify:
-    runs-on: macos-26-intel
-    timeout-minutes: 15
-    defaults:
-      run:
-        working-directory: ios
-    steps:
-      - uses: actions/checkout@v4
-      - run: swift test 2>&1 | grep -E "RESULT|error|Executed|failed"
-        shell: bash -eo pipefail {0}
-      - if: always()
-        run: |
-          xcodebuild build -quiet -project PhotoOptimizer.xcodeproj -scheme PhotoOptimizer -configuration Debug \
-            -destination "generic/platform=iOS Simulator" -derivedDataPath build/dd ARCHS=x86_64 CODE_SIGNING_ALLOWED=NO
