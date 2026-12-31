@@ -2,7 +2,7 @@ import XCTest
 @testable import PhotoOptimizer
 /// Temporary
 final class QualityProbe: XCTestCase {
-    func testRun() async throws {
+    func testMeasureQuality() async throws {
         let dir = URL(fileURLWithPath: ProcessInfo.processInfo.environment["PROBE_DIR"]!)
         for (format, tag) in [(OutputFormat.auto, "auto"), (.landscape169, "169")] {
             let s = Settings(format: format)
