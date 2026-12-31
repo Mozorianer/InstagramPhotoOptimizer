@@ -11,6 +11,8 @@ struct VideoInfo: Sendable {
     var bitrate: Double
     var codec: FourCharCode
     var isHDR: Bool
+    /// False if the player has to stretch the stored picture, e.g. 1440 x 1080 shown as 16:9. Apps often ignore that.
+    var hasSquarePixels = true
 
     static func load(_ url: URL) async -> VideoInfo? {
         let asset = AVURLAsset(url: url)
@@ -23,12 +25,14 @@ struct VideoInfo: Sendable {
             .naturalSize, .preferredTransform, .nominalFrameRate, .estimatedDataRate, .formatDescriptions)
         let box = CGRect(origin: .zero, size: natural).applying(transform)
         guard box.width >= 2, box.height >= 2, let format = formats.first else { throw OptimizerError.unreadable }
+        let stored = CMVideoFormatDescriptionGetDimensions(format)
         let transfer = CMFormatDescriptionGetExtension(format, extensionKey: kCMFormatDescriptionExtension_TransferFunction) as? String
         let hdr = [kCMFormatDescriptionTransferFunction_ITU_R_2100_HLG, kCMFormatDescriptionTransferFunction_SMPTE_ST_2084_PQ]
         return VideoInfo(size: CGSize(width: box.width.rounded(), height: box.height.rounded()),
                          duration: try await asset.load(.duration).seconds, fps: Double(fps), bitrate: Double(rate),
                          codec: CMFormatDescriptionGetMediaSubType(format),
-                         isHDR: transfer.map { t in hdr.contains { $0 as String == t } } ?? false)
+                         isHDR: transfer.map { t in hdr.contains { $0 as String == t } } ?? false,
+                         hasSquarePixels: CGFloat(stored.width) == natural.width && CGFloat(stored.height) == natural.height)
     }
 
     /// An upright still at exactly this time.
@@ -59,7 +63,7 @@ extension Optimizer {
     private static let audioBitrate = 192_000.0
 
     static func videoBitrate(canvas: CGSize, fps: Double, info: VideoInfo, settings: Settings) -> Double {
-        var rate = Double(canvas.width * canvas.height) * fps * 0.2
+        var rate = Double(canvas.width * canvas.height) * fps * 0.35
         // Far more bits than the source has cannot add quality.
         if info.bitrate > 0 { rate = min(rate, max(info.bitrate * 2, 5_000_000)) }
         if settings.compact { rate /= 2 }
@@ -87,7 +91,7 @@ extension Optimizer {
 
         let unlimited = settings.platform == .original
         let codecFits = info.codec == kCMVideoCodecType_H264 || (info.codec == kCMVideoCodecType_HEVC && settings.platform.acceptsHEVC)
-        if codecFits, !info.isHDR, edit.turns == 0, !settings.compact, layout.canvas == info.size,
+        if codecFits, !info.isHDR, info.hasSquarePixels, edit.turns == 0, !settings.compact, layout.canvas == info.size,
            !layout.isCropped, !layout.hasBorder, await Self.isAAC(audio),
            unlimited || (info.bitrate <= Self.maxVideoBitrate && info.fps <= 60.5),
            sourceBytes <= settings.platform.maxVideoBytes ?? .max,

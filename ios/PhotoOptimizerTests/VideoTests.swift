@@ -87,6 +87,19 @@ final class VideoTests: XCTestCase {
         XCTAssertLessThanOrEqual(Optimizer.videoBitrate(canvas: info.size, fps: 60, info: info, settings: Settings()), 25_000_000)
     }
 
+    /// squeezed.mov stores 480 x 360 pixels that are shown as 640 x 360, with a white square in the middle.
+    func testNonSquarePixelsKeepTheirShape() async throws {
+        let (r, info, _) = try await run("squeezed", Settings(format: .landscape169))
+        XCTAssertFalse(r.isCopy)
+        XCTAssertTrue(info.hasSquarePixels)
+        XCTAssertEqual([r.width, r.height], [640, 360])
+        // The square covers 260...380 x 120...240.
+        for (x, y, white) in [(0.42, 0.5, true), (0.58, 0.5, true), (0.39, 0.5, false), (0.61, 0.5, false), (0.5, 0.36, true), (0.5, 0.31, false)] {
+            let value = try await pixel(r.url, x, y)[1]
+            XCTAssertEqual(value > 128, white, "\(x) \(y): \(value)")
+        }
+    }
+
     func testCancelStopsEncoding() async throws {
         let source = fixture("hlg-portrait"), folder = folder
         let task = Task {

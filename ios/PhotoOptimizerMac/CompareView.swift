@@ -108,7 +108,10 @@ final class CompareNSView: NSView {
     /// Where the whole picture is, including parts outside the view.
     private var picture: CGRect {
         guard let info else { return .zero }
-        let scale = min(bounds.width / info.canvas.width, bounds.height / info.canvas.height) * zoom
+        let fit = min(bounds.width / info.canvas.width, bounds.height / info.canvas.height)
+        // Not larger than the result's own pixels: enlarging it on a big screen would make it look worse than it is.
+        let sharp = max(1 / (window?.backingScaleFactor ?? 2), 320 / info.canvas.width)
+        let scale = min(fit, sharp) * zoom
         let size = CGSize(width: info.canvas.width * scale, height: info.canvas.height * scale)
         return CGRect(x: bounds.midX + pan.x - size.width / 2, y: bounds.midY + pan.y - size.height / 2,
                       width: size.width, height: size.height)

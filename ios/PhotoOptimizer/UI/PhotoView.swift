@@ -48,7 +48,8 @@ struct PhotoView: View {
             ZStack {
                 switch shown {
                 case .compare:
-                    CompareView(original: original?.turned(photo.edit.turns), result: result, layout: layout, source: photo.turnedSize)
+                    CompareView(original: original?.turned(photo.edit.turns), result: result.flatMap { layout.fits(width: Int($0.size.width), height: Int($0.size.height)) ? $0 : nil },
+                                layout: layout, source: photo.turnedSize)
                     if let error = photo.error {
                         ContentUnavailableView(error, systemImage: "exclamationmark.triangle")
                     } else if photo.result == nil {

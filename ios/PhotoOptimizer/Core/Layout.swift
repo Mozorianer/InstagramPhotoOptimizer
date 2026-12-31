@@ -12,6 +12,11 @@ struct Layout: Equatable, Sendable {
     var isCropped: Bool
     var hasBorder: Bool { content.size != canvas }
 
+    /// False for a picture that was made for another format; showing it would distort it.
+    func fits(width: Int, height: Int) -> Bool {
+        abs(CGFloat(width) / CGFloat(height) / (canvas.width / canvas.height) - 1) < 0.01
+    }
+
     /// `shrink` < 1 reduces the output further when a byte limit cannot be met otherwise.
     static func make(source: CGSize, settings: Settings, focus: CGPoint, kind: MediaKind = .photo,
                      shrink: CGFloat = 1) -> Layout {

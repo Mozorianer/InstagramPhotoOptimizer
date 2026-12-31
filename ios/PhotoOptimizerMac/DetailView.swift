@@ -86,7 +86,9 @@ struct DetailView: View {
     }
 
     @ViewBuilder private func compare(_ layout: Layout) -> some View {
-        CompareView(original: original, result: result, layout: layout, source: photo.turnedSize) { isHolding = $0 }
+        // Right after a change of format the old result still has the old shape.
+        let current = result.flatMap { layout.fits(width: $0.width, height: $0.height) ? $0 : nil }
+        CompareView(original: original, result: current, layout: layout, source: photo.turnedSize) { isHolding = $0 }
             .overlay(alignment: .topLeading) { badge("Original") }
             .overlay(alignment: .topTrailing) { if !isHolding { badge("Optimized") } }
         if let error = photo.error {

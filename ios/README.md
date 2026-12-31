@@ -51,7 +51,7 @@ Security → Open Anyway.
 ## Videos
 
 - Up to 1080 × 1920 or 1920 × 1080 with the same format choices as photos, and at most 60 frames per second.
-- A video that is already ideal (size, codec, data rate, no HDR) is copied without encoding it again.
+- A video that is already ideal (size, codec, data rate, square pixels, no HDR) is copied without encoding it again.
 - Everything else becomes H.264 High with up to 25 Mbit/s, AAC sound at 48 kHz and a key frame every 2 seconds. This follows
   Meta's [specification for Reels](https://developers.facebook.com/documentation/instagram-platform/instagram-graph-api/reference/ig-user/media),
   except for the sound, which uses 192 instead of 128 kbit/s.
