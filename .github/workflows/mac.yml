@@ -1,17 +1,23 @@
 name: Mac app
+
+# Only by hand: Actions > Mac app > Run workflow. The DMG is under "Artifacts" on the page of the run.
 on:
-  push:
-    branches: ["claude/friendly-faraday-vwakfi"]
+  workflow_dispatch:
+
 permissions:
   contents: read
+
 jobs:
-  probe:
+  dmg:
     runs-on: macos-26-intel
-    timeout-minutes: 12
+    timeout-minutes: 20
     defaults:
       run:
         working-directory: ios
     steps:
       - uses: actions/checkout@v4
-      - run: swift test --filter "GeometryProbe" 2>&1 | grep -E "RESULT|error|passed|failed"
-      - run: sed -n 1,1p Package.swift
+      - run: ./build-mac.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PhotoOptimizer-Mac
+          path: ios/build/PhotoOptimizer-Mac.dmg
