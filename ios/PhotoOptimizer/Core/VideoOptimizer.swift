@@ -160,7 +160,11 @@ extension Optimizer {
         let context = context
         // Same drawing code as for photos, applied to every frame.
         let composition = try await AVMutableVideoComposition.videoComposition(with: asset) { request in
-            let image = Self.compose(Self.turned(request.sourceImage, edit.turns), layout: layout, settings: settings)
+            // Frames arrive as stored. Videos with non-square pixels must first get the shape they are shown in.
+            var frame = request.sourceImage
+            let shape = CGAffineTransform(scaleX: info.size.width / frame.extent.width, y: info.size.height / frame.extent.height)
+            if abs(shape.a - 1) > 0.001 || abs(shape.d - 1) > 0.001 { frame = frame.transformed(by: shape) }
+            let image = Self.compose(Self.turned(frame, edit.turns), layout: layout, settings: settings)
             request.finish(with: image, context: context)
         }
         composition.renderSize = layout.canvas
